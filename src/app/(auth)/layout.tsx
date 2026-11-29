@@ -6,7 +6,16 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <section className="flex flex-col px-6 py-8 sm:px-12">
         <Logo />
         <div className="mx-auto flex w-full max-w-[340px] flex-1 flex-col justify-center py-12">{children}</div>
-        <p className="text-[11px] text-ink-faint">Datos alojados en la Unión Europea · Cifrado en tránsito y en reposo</p>
+        <p className="text-[11px] text-ink-faint">
+          Datos alojados en la Unión Europea · Cifrado en tránsito y en reposo ·{" "}
+          <a href="/privacidad" className="hover:text-ink">
+            Privacidad
+          </a>{" "}
+          ·{" "}
+          <a href="/terminos" className="hover:text-ink">
+            Condiciones
+          </a>
+        </p>
       </section>
       <aside className="relative hidden overflow-hidden border-l border-sand-200 bg-sand-50 lg:block" aria-hidden>
         {/* Retícula fina de fondo */}

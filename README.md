@@ -88,7 +88,7 @@ npm run test:e2e        # prueba de humo con navegador real
 
 1. **Motor determinista** calcula requerimientos (kcal, P/H/G, fibra, agua) y el reparto por comidas con horarios (respetando la ventana de ayuno).
 2. **Filtro de seguridad previo**: se excluyen alimentos/recetas con alérgenos (ficha + declarados por el paciente, aunque no estén revisados), fuera del tipo de dieta o con aversiones.
-3. **IA (Gemini)** solo elige entre esos candidatos, mediante códigos, con salida JSON estructurada. Nunca recibe nombre ni datos de contacto. Requiere el consentimiento «tratamiento_ia».
+3. **IA (Gemini)** solo elige entre esos candidatos, mediante códigos, con salida JSON estructurada. Nunca recibe nombre ni datos de contacto.
 4. **Post-proceso determinista**: validación de códigos, nueva comprobación de alérgenos, unión de duplicados, ajuste a kcal por comida, equilibrio de macronutrientes por día, topes de ración y redondeo.
 5. El plan nace **siempre en borrador**; la base de datos impide crearlo aprobado o modificarlo tras aprobarlo (nueva versión).
 
