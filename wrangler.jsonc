@@ -13,6 +13,7 @@
   //   npx wrangler secret put SUPABASE_SECRET_KEY
   "vars": {
     "NEXT_PUBLIC_SUPABASE_URL": "https://keplaqiyobdfcyxyvpoa.supabase.co",
-    "NEXT_PUBLIC_SITE_URL": "https://app.nutrilife.workers.dev"
+    "NEXT_PUBLIC_SITE_URL": "https://app.nutrilife.workers.dev",
+    "GOOGLE_CLIENT_ID": "631256303739-0l6noe52fad2uvv8lehlkoujuifv9m93.apps.googleusercontent.com"
   }
 }
