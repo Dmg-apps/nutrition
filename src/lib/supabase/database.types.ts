@@ -436,8 +436,8 @@ isOneToOne: false
               "mode": string,"next_date": string,"show_progress": boolean
             }[]
                            },
-"portal_set_communications_consent":
-{ Args: { "p_granted": boolean }; Returns: undefined
+"portal_set_consent":
+{ Args: { "p_granted": boolean,"p_type": string }; Returns: undefined
                            },
 "portal_update_contact":
 { Args: { "p_phone": string }; Returns: undefined

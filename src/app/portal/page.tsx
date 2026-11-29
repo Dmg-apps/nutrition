@@ -25,6 +25,13 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
   const { data: myAppts } = await supabase.rpc("portal_appointments");
   const { count: planCount } = await supabase.from("diet_plans").select("id", { count: "exact", head: true });
   const hasPlan = (planCount ?? 0) > 0;
+  const { data: dataConsent } = await supabase
+    .from("consents")
+    .select("granted")
+    .eq("consent_type", "tratamiento_datos")
+    .order("recorded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const { data: statusRows } = await supabase.rpc("portal_measurement_status");
   const mstatus = statusRows?.[0] ?? { mode: "desactivado", next_date: null, show_progress: true };
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -47,6 +54,15 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         <h1 className="text-xl font-semibold tracking-[-0.015em]">Hola, {me.first_name || user.fullName}</h1>
         <p className="mt-1 text-[13px] text-ink-muted">Aquí puedes seguir tu evolución y registrar tus mediciones entre consultas.</p>
       </div>
+
+      {dataConsent?.granted !== true && (
+        <Alert tone="warning" title="Revisa tus consentimientos">
+          Para que tu nutricionista pueda gestionar tu seguimiento necesitamos tu consentimiento para el tratamiento de tus datos de salud.{" "}
+          <a href="/portal/perfil#consentimientos" className="font-medium underline">
+            Ir a mis consentimientos
+          </a>
+        </Alert>
+      )}
 
       {me.goals.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

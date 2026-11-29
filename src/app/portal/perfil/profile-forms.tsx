@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { savePreferences, setCommunicationsConsent, updateMyContact } from "@/app/actions/portal";
+import { savePreferences, setMyConsent, updateMyContact } from "@/app/actions/portal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxPill, Field, Input, Textarea } from "@/components/ui/form";
-import { Switch } from "@/components/ui/switch";
 import { useFormAction } from "@/hooks/use-form-action";
 import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS } from "@/lib/patients/constants";
 import type { ActionState } from "@/lib/validation";
@@ -92,28 +93,73 @@ export function PreferencesForm({
   );
 }
 
-export function CommunicationsToggle({ granted }: { granted: boolean }) {
-  const [value, setValue] = useState(granted);
-  const [pending, start] = useTransition();
+export interface ConsentState {
+  type: string;
+  label: string;
+  description: string;
+  granted: boolean | null;
+  recordedAt: string | null;
+}
+
+export function ConsentsPanel({ consents }: { consents: ConsentState[] }) {
   return (
-    <div className="flex items-start gap-3">
-      <Switch
-        id="comms"
-        checked={value}
-        onCheckedChange={(v) => {
-          if (pending) return;
-          setValue(v);
-          start(async () => {
-            const r = await setCommunicationsConsent(v);
-            (r.ok ? toast.success : toast.error)(r.message);
-            if (!r.ok) setValue(!v);
-          });
-        }}
-      />
-      <label htmlFor="comms" className="text-[13px] leading-snug text-ink-soft">
-        Recibir recordatorios de mis citas por correo
-        <span className="block text-[11px] text-ink-faint">Puedes cambiarlo cuando quieras. Queda registrado con fecha.</span>
-      </label>
-    </div>
+    <ul className="divide-y divide-sand-200">
+      {consents.map((c) => (
+        <ConsentRow key={c.type} consent={c} />
+      ))}
+    </ul>
+  );
+}
+
+function ConsentRow({ consent }: { consent: ConsentState }) {
+  const [value, setValue] = useState<boolean | null>(consent.granted);
+  const [when, setWhen] = useState(consent.recordedAt);
+  const [pending, start] = useTransition();
+  const save = async (v: boolean) => {
+    const r = await setMyConsent(consent.type, v);
+    (r.ok ? toast.success : toast.error)(r.message);
+    if (r.ok) {
+      setValue(v);
+      setWhen(new Date().toISOString());
+    }
+  };
+  const status =
+    value === null
+      ? "Pendiente"
+      : `${value ? "Otorgado" : "Retirado"} el ${new Date(when!).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}`;
+  return (
+    <li className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start">
+      <div className="flex-1 text-[13px] leading-snug">
+        <p className="flex items-center gap-2 font-medium text-ink">
+          {consent.label}
+          <Badge tone={value === null ? "warning" : value ? "sage" : "neutral"}>{value === null ? "Pendiente" : value ? "Otorgado" : "Retirado"}</Badge>
+        </p>
+        <p className="mt-0.5 text-xs text-ink-muted">{consent.description}</p>
+        <p className="mt-1 text-[11px] text-ink-faint">{status}</p>
+      </div>
+      {value ? (
+        consent.type === "tratamiento_datos" ? (
+          <ConfirmDialog
+            title="Retirar el consentimiento de tratamiento de datos"
+            description="Sin este consentimiento tu nutricionista no puede seguir gestionando tu seguimiento ni tu ficha clínica. Podrás volver a darlo cuando quieras."
+            confirmLabel="Retirar consentimiento"
+            onConfirm={() => save(false)}
+            trigger={
+              <Button size="sm" variant="outline">
+                Retirar
+              </Button>
+            }
+          />
+        ) : (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => start(() => save(false))}>
+            Retirar
+          </Button>
+        )
+      ) : (
+        <Button size="sm" disabled={pending} onClick={() => start(() => save(true))}>
+          Dar consentimiento
+        </Button>
+      )}
+    </li>
   );
 }

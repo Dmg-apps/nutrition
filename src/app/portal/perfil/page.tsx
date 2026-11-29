@@ -4,7 +4,8 @@ import { requirePatient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { ALLERGEN_OPTIONS, DIET_OPTIONS, INTOLERANCE_OPTIONS, labelOf } from "@/lib/patients/constants";
-import { CommunicationsToggle, ContactForm, PreferencesForm } from "./profile-forms";
+import { ConsentsPanel, ContactForm, PreferencesForm } from "./profile-forms";
+import { CONSENT_TYPES } from "@/lib/patients/constants";
 
 export const metadata: Metadata = { title: "Mi perfil" };
 
@@ -19,7 +20,10 @@ export default async function PortalProfilePage() {
     supabase.from("patient_preferences").select("allergies, intolerances, allergies_other, likes, dislikes, notes, updated_at, reviewed_at").maybeSingle(),
     supabase.from("consents").select("consent_type, granted, recorded_at").order("recorded_at", { ascending: false }),
   ]);
-  const latestComms = consents?.find((c) => c.consent_type === "comunicaciones");
+  const consentStates = CONSENT_TYPES.map((t) => {
+    const latest = consents?.find((c) => c.consent_type === t.value);
+    return { type: t.value, label: t.label, description: t.description, granted: latest ? latest.granted : null, recordedAt: latest?.recorded_at ?? null };
+  });
   const pendingRequest = !!prefs && (!prefs.reviewed_at || prefs.reviewed_at < prefs.updated_at);
 
   return (
@@ -94,15 +98,16 @@ export default async function PortalProfilePage() {
           />
         </CardContent>
       </Card>
-      <Card>
+      <Card id="consentimientos">
         <CardHeader>
-          <CardTitle>Comunicaciones y privacidad</CardTitle>
+          <CardTitle>Consentimientos y privacidad</CardTitle>
+          <CardDescription>Puedes dar o retirar cada consentimiento cuando quieras. Cada cambio queda registrado con fecha.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          <CommunicationsToggle granted={latestComms?.granted === true} />
+        <CardContent className="grid gap-3 py-0 pb-4">
+          <ConsentsPanel consents={consentStates} />
           <p className="text-[11px] leading-relaxed text-ink-faint">
-            Tus datos de salud los trata tu nutricionista como responsable, alojados en la Unión Europea. Para ejercer tus derechos de acceso,
-            rectificación o supresión, contacta con tu nutricionista.
+            Tus datos de salud los trata tu nutricionista como responsable del tratamiento, alojados en la Unión Europea. Para ejercer tus derechos de acceso,
+            rectificación, supresión o portabilidad, contacta con tu nutricionista.
           </p>
         </CardContent>
       </Card>

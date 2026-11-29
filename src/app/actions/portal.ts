@@ -102,11 +102,18 @@ export async function updateMyContact(_prev: ActionState, formData: FormData): P
   return { ok: true, message: "Datos actualizados." };
 }
 
-export async function setCommunicationsConsent(granted: boolean): Promise<ActionState> {
+const CONSENT_MESSAGES: Record<string, [string, string]> = {
+  tratamiento_datos: ["Consentimiento de tratamiento de datos registrado.", "Has retirado el consentimiento de tratamiento de datos. Tu nutricionista se pondrá en contacto contigo."],
+  tratamiento_ia: ["Has autorizado el uso de herramientas de IA.", "Ya no se usarán herramientas de IA con tus datos."],
+  comunicaciones: ["Recibirás recordatorios de tus citas.", "Ya no recibirás recordatorios."],
+};
+
+export async function setMyConsent(type: string, granted: boolean): Promise<ActionState> {
   await requirePatient();
+  if (!(type in CONSENT_MESSAGES)) return { ok: false, message: "Consentimiento no válido." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("portal_set_communications_consent", { p_granted: granted });
+  const { error } = await supabase.rpc("portal_set_consent", { p_type: type, p_granted: granted });
   if (error) return { ok: false, message: "No se pudo guardar." };
-  revalidatePath("/portal/perfil");
-  return { ok: true, message: granted ? "Recibirás recordatorios de tus citas." : "Ya no recibirás recordatorios." };
+  revalidatePath("/portal", "layout");
+  return { ok: true, message: CONSENT_MESSAGES[type][granted ? 0 : 1] };
 }

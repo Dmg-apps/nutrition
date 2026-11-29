@@ -13,6 +13,7 @@ export interface ConsentRow {
   granted: boolean;
   version: string;
   recorded_at: string;
+  notes?: string | null;
 }
 
 export function ConsentPanel({ patientId, latest }: { patientId: string; latest: Record<string, ConsentRow | undefined> }) {
@@ -37,7 +38,9 @@ export function ConsentPanel({ patientId, latest }: { patientId: string; latest:
               <p className="font-medium">{c.label}</p>
               <p className="text-sm text-ink-muted">{c.description}</p>
               <p className="mt-1 text-xs text-ink-muted">
-                {row ? `${row.granted ? "Otorgado" : "Revocado"} el ${formatDate(row.recorded_at)} · versión ${row.version}` : "Sin registrar"}
+                {row
+                  ? `${row.granted ? "Otorgado" : "Revocado"} el ${formatDate(row.recorded_at)} · versión ${row.version} · ${row.notes?.includes("paciente") ? "por el paciente desde su portal" : "registrado en consulta"}`
+                  : "Sin registrar"}
               </p>
             </div>
             <div className="flex items-center gap-2">

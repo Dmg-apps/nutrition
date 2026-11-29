@@ -261,6 +261,9 @@ function check(cond, msg) {
   await page.waitForSelector("text=Lo que consta en tu ficha");
   check(await page.isVisible("[class*=bg-danger] >> text=Frutos de cáscara"), "el paciente ve las alergias que constan en su ficha");
   check(await page.isChecked("input[name=allergies][value=frutos_cascara]"), "la solicitud parte de los datos de la ficha");
+  await page.click("li:has-text('Comunicaciones y recordatorios') >> button:has-text('Dar consentimiento')");
+  await page.waitForSelector("text=Recibirás recordatorios de tus citas");
+  check(await page.isVisible("li:has-text('Comunicaciones y recordatorios') >> button:has-text('Retirar')"), "el paciente gestiona sus consentimientos");
   await page.click("label:has-text('Cacahuete')");
   await page.fill("#pf_likes", "salmón, avena");
   await page.fill("#pf_dislikes", "berenjena");

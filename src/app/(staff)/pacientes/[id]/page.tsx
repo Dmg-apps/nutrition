@@ -605,7 +605,7 @@ async function PrivacyTab({
 }) {
   const supabase = await createClient();
   const [{ data: consents }, { data: childIds }] = await Promise.all([
-    supabase.from("consents").select("consent_type, granted, version, recorded_at").eq("patient_id", patientId).order("recorded_at", { ascending: false }),
+    supabase.from("consents").select("consent_type, granted, version, recorded_at, notes").eq("patient_id", patientId).order("recorded_at", { ascending: false }),
     Promise.all([
       supabase.from("measurements").select("id").eq("patient_id", patientId),
       supabase.from("consultation_notes").select("id").eq("patient_id", patientId),
