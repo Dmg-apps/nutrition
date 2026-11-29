@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ClinicForm } from "./clinic-form";
+import { NameForm } from "./name-form";
 
 export const metadata: Metadata = { title: "Configuración" };
 
@@ -27,7 +28,16 @@ export default async function SettingsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Cuenta y seguridad</CardTitle>
+            <CardTitle>Tu perfil</CardTitle>
+            <CardDescription>Tu nombre aparece en la app, en los correos a pacientes y en los informes.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <NameForm fullName={user.fullName} email={user.email} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Seguridad</CardTitle>
             <CardDescription>Sesión iniciada como {user.email}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">

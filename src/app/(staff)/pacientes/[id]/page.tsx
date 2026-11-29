@@ -9,6 +9,8 @@ import { FlashToast } from "@/components/patients/flash-toast";
 import { MeasurementForm } from "@/components/patients/measurement-form";
 import { NoteForm } from "@/components/patients/note-form";
 import { PatientActions } from "@/components/patients/patient-actions";
+import { PortalSettings } from "@/components/patients/portal-settings";
+import { PreferencesReview } from "@/components/patients/preferences-review";
 import { RequirementsCalculator, type CalculatorPatient } from "@/components/patients/requirements-calculator";
 import { RowDelete } from "@/components/patients/row-delete";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +32,7 @@ import {
 } from "@/lib/patients/constants";
 import type { FemaleHealth, MaleHealth } from "@/lib/patients/schema";
 import { createClient } from "@/lib/supabase/server";
-import { cn, formatDate, formatNumber, initials } from "@/lib/utils";
+import { cn, formatDate, formatNumber, initials, isoDaysAgo } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Ficha del paciente" };
 
@@ -43,7 +45,10 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; creado?: string; guardado?: string }> };
+type Params = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; creado?: string; guardado?: string; periodo?: string; origen?: string }>;
+};
 
 export default async function PatientPage({ params, searchParams }: Params) {
   const { id } = await params;
@@ -61,6 +66,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .order("measured_at", { ascending: true })
     .order("created_at", { ascending: true });
 
+  const { data: declaredPrefs } = await supabase.from("patient_preferences").select("*").eq("patient_id", id).maybeSingle();
   const { data: upcomingAppts } = await supabase
     .from("appointments")
     .select("id, starts_at, status, kind")
@@ -73,6 +79,9 @@ export default async function PatientPage({ params, searchParams }: Params) {
   const fh = patient.female_health as Partial<FemaleHealth>;
   const mh = patient.male_health as Partial<MaleHealth>;
   const ms = measurements ?? [];
+  const periodo = PERIODS.some((p) => p.key === sp.periodo) ? sp.periodo! : "todo";
+  const origen = sp.origen === "consulta" || sp.origen === "paciente" ? sp.origen : "todas";
+  const filteredMs = filterMeasurements(ms, periodo, origen);
   const latest = ms.at(-1);
   const latestWith = <K extends keyof (typeof ms)[number]>(k: K) => [...ms].reverse().find((m) => m[k] != null)?.[k] ?? null;
   const lastWeight = latestWith("weight_kg") as number | null;
@@ -135,6 +144,12 @@ export default async function PatientPage({ params, searchParams }: Params) {
             .filter(Boolean)
             .join(" · ")}
         </Alert>
+      )}
+
+      {declaredPrefs && (
+        <div className="mb-5">
+          <PreferencesReview patientId={patient.id} prefs={declaredPrefs} />
+        </div>
       )}
 
       <nav aria-label="Secciones de la ficha" className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -291,13 +306,14 @@ export default async function PatientPage({ params, searchParams }: Params) {
             <EmptyState icon={Ruler} title="Sin mediciones" description="Registra la primera medición para ver la evolución." />
           ) : (
             <>
+              <HistoryFilters patientId={patient.id} periodo={periodo} origen={origen} count={filteredMs.length} total={ms.length} />
               <div className="grid gap-4 md:grid-cols-2">
-                <MetricChart title="Peso" unit="kg" data={series(ms, "weight_kg")} />
-                <MetricChart title="IMC" unit="" data={series(ms, "bmi")} />
-                <MetricChart title="Grasa corporal" unit="%" data={series(ms, "body_fat_pct")} />
-                <MetricChart title="Masa muscular" unit="kg" data={series(ms, "muscle_mass_kg")} />
-                <MetricChart title="Cintura" unit="cm" data={series(ms, "waist_cm")} />
-                <MetricChart title="Cadera" unit="cm" data={series(ms, "hip_cm")} />
+                <MetricChart title="Peso" unit="kg" data={series(filteredMs, "weight_kg")} />
+                <MetricChart title="IMC" unit="" data={series(filteredMs, "bmi")} />
+                <MetricChart title="Grasa corporal" unit="%" data={series(filteredMs, "body_fat_pct")} />
+                <MetricChart title="Masa muscular" unit="kg" data={series(filteredMs, "muscle_mass_kg")} />
+                <MetricChart title="Cintura" unit="cm" data={series(filteredMs, "waist_cm")} />
+                <MetricChart title="Cadera" unit="cm" data={series(filteredMs, "hip_cm")} />
               </div>
               <Card>
                 <CardHeader>
@@ -315,7 +331,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
                       </tr>
                     </thead>
                     <tbody className="tabular-nums">
-                      {[...ms].reverse().map((m) => (
+                      {[...filteredMs].reverse().map((m) => (
                         <tr key={m.id} className="border-b border-sand-100 last:border-0">
                           <td className="px-3 py-2 pl-5 whitespace-nowrap">{formatDate(m.measured_at)}</td>
                           <td className="px-3 py-2">{formatNumber(m.weight_kg)}</td>
@@ -379,8 +395,60 @@ export default async function PatientPage({ params, searchParams }: Params) {
       )}
 
       {tab === "notas" && <NotesTab patientId={patient.id} />}
-      {tab === "privacidad" && <PrivacyTab patientId={patient.id} hasPortal={!!patient.user_id} email={patient.email} />}
+      {tab === "privacidad" && (
+        <PrivacyTab
+          patientId={patient.id}
+          hasPortal={!!patient.user_id}
+          email={patient.email}
+          selfMeasurement={patient.self_measurement}
+          showProgress={patient.portal_show_progress}
+        />
+      )}
     </>
+  );
+}
+
+const PERIODS = [
+  { key: "3m", label: "3 meses", days: 92 },
+  { key: "6m", label: "6 meses", days: 183 },
+  { key: "12m", label: "12 meses", days: 366 },
+  { key: "todo", label: "Todo", days: null },
+] as const;
+
+function filterMeasurements<T extends { measured_at: string; source: string }>(ms: T[], periodo: string, origen: string): T[] {
+  const days = PERIODS.find((p) => p.key === periodo)?.days ?? null;
+  const from = isoDaysAgo(days);
+  return ms.filter((m) => (!from || m.measured_at >= from) && (origen === "todas" || (origen === "paciente" ? m.source === "patient" : m.source === "nutritionist")));
+}
+
+function HistoryFilters({ patientId, periodo, origen, count, total }: { patientId: string; periodo: string; origen: string; count: number; total: number }) {
+  const href = (p: string, o: string) => `/pacientes/${patientId}?tab=antropometria&periodo=${p}&origen=${o}`;
+  const seg = (active: boolean) =>
+    cn("rounded px-2.5 py-1 text-xs font-medium", active ? "bg-white text-ink shadow-[0_0_0_1px_var(--color-sand-200)]" : "text-ink-muted hover:text-ink");
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="flex gap-0.5 rounded-md bg-sand-100 p-0.5" aria-label="Periodo">
+        {PERIODS.map((p) => (
+          <Link key={p.key} href={href(p.key, origen)} className={seg(periodo === p.key)} aria-current={periodo === p.key ? "true" : undefined}>
+            {p.label}
+          </Link>
+        ))}
+      </div>
+      <div className="flex gap-0.5 rounded-md bg-sand-100 p-0.5" aria-label="Origen">
+        {[
+          ["todas", "Todas"],
+          ["consulta", "En consulta"],
+          ["paciente", "Del paciente"],
+        ].map(([k, l]) => (
+          <Link key={k} href={href(periodo, k)} className={seg(origen === k)} aria-current={origen === k ? "true" : undefined}>
+            {l}
+          </Link>
+        ))}
+      </div>
+      <span className="text-xs text-ink-faint">
+        {count} de {total} mediciones
+      </span>
+    </div>
   );
 }
 
@@ -488,7 +556,19 @@ const AUDIT_TABLE: Record<string, string> = {
   consents: "Consentimiento",
 };
 
-async function PrivacyTab({ patientId, hasPortal, email }: { patientId: string; hasPortal: boolean; email: string | null }) {
+async function PrivacyTab({
+  patientId,
+  hasPortal,
+  email,
+  selfMeasurement,
+  showProgress,
+}: {
+  patientId: string;
+  hasPortal: boolean;
+  email: string | null;
+  selfMeasurement: string;
+  showProgress: boolean;
+}) {
   const supabase = await createClient();
   const [{ data: consents }, { data: childIds }] = await Promise.all([
     supabase.from("consents").select("consent_type, granted, version, recorded_at").eq("patient_id", patientId).order("recorded_at", { ascending: false }),
@@ -524,10 +604,13 @@ async function PrivacyTab({ patientId, hasPortal, email }: { patientId: string; 
         <CardHeader>
           <CardTitle>Acceso al portal</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-ink-soft">
-          {hasPortal
-            ? `El paciente tiene acceso con ${email}. Ve sus mediciones y su evolución; nunca tus notas internas.`
-            : "Sin acceso. Usa «Invitar al portal» en la cabecera para enviarle una invitación por correo."}
+        <CardContent className="grid gap-4 text-[13px] text-ink-soft">
+          <p>
+            {hasPortal
+              ? `El paciente tiene acceso con ${email}. Nunca ve tus notas internas.`
+              : "Sin acceso. Usa «Invitar al portal» en la cabecera para enviarle una invitación por correo."}
+          </p>
+          <PortalSettings patientId={patientId} selfMeasurement={selfMeasurement} showProgress={showProgress} />
         </CardContent>
       </Card>
       <Card>

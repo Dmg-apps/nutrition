@@ -33,3 +33,14 @@ export async function updateClinic(_prev: ActionState, formData: FormData): Prom
   revalidatePath("/configuracion");
   return { ok: true, message: "Datos de la consulta guardados." };
 }
+
+export async function updateMyName(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireNutritionist();
+  const parsed = z.object({ full_name: z.string().trim().min(2, "Mínimo 2 caracteres").max(160) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, fieldErrors: fieldErrorsFrom(parsed.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ full_name: parsed.data.full_name }).eq("id", user.id);
+  if (error) return { ok: false, message: "No se pudo guardar." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Nombre actualizado." };
+}

@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePatient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS } from "@/lib/patients/constants";
 import { fieldErrorsFrom, optionalNumber, optionalText, type ActionState } from "@/lib/validation";
+
+const ALLERGEN_VALUES = ALLERGEN_OPTIONS.map((o) => o.value) as unknown as [string, ...string[]];
+const INTOLERANCE_VALUES = INTOLERANCE_OPTIONS.map((o) => o.value) as unknown as [string, ...string[]];
 
 const schema = z
   .object({
@@ -30,7 +34,79 @@ export async function addOwnMeasurement(_prev: ActionState, formData: FormData):
     source: "patient",
     clinic_id: "00000000-0000-0000-0000-000000000000",
   });
-  if (error) return { ok: false, message: "No se pudo guardar." };
+  if (error) {
+    return {
+      ok: false,
+      message: error.code === "42501" ? "Ahora mismo no puedes registrar mediciones. Tu nutricionista te indicará cuándo." : "No se pudo guardar.",
+    };
+  }
   revalidatePath("/portal");
   return { ok: true, message: "¡Registro guardado! Tu nutricionista lo verá en tu ficha." };
+}
+
+// ---------------------------------------------------------------------------
+// Perfil y preferencias del paciente
+// ---------------------------------------------------------------------------
+const listFrom = (raw: FormDataEntryValue | null) =>
+  String(raw ?? "")
+    .split(/[,\n;]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 60);
+
+const prefsSchema = z.object({
+  allergies: z.array(z.enum(ALLERGEN_VALUES)).default([]),
+  intolerances: z.array(z.enum(INTOLERANCE_VALUES)).default([]),
+  allergies_other: optionalText(500),
+  likes: z.array(z.string().max(60)).max(60),
+  dislikes: z.array(z.string().max(60)).max(60),
+  notes: optionalText(2000),
+});
+
+export async function savePreferences(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePatient();
+  const parsed = prefsSchema.safeParse({
+    allergies: formData.getAll("allergies"),
+    intolerances: formData.getAll("intolerances"),
+    allergies_other: formData.get("allergies_other"),
+    likes: listFrom(formData.get("likes")),
+    dislikes: listFrom(formData.get("dislikes")),
+    notes: formData.get("notes"),
+  });
+  if (!parsed.success) return { ok: false, message: "Revisa los campos.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  const supabase = await createClient();
+  const { data: me } = await supabase.from("patients").select("id").maybeSingle();
+  if (!me) return { ok: false, message: "No se encontró tu ficha." };
+  const { error } = await supabase
+    .from("patient_preferences")
+    .upsert({ ...parsed.data, patient_id: me.id, clinic_id: "00000000-0000-0000-0000-000000000000" }, { onConflict: "patient_id" });
+  if (error) return { ok: false, message: "No se pudo guardar." };
+  revalidatePath("/portal/perfil");
+  return { ok: true, message: "Guardado. Tu nutricionista revisará estos datos." };
+}
+
+export async function updateMyContact(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requirePatient();
+  const parsed = z
+    .object({ full_name: z.string().trim().min(2, "Introduce tu nombre").max(160), phone: optionalText(30) })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, fieldErrors: fieldErrorsFrom(parsed.error) };
+  const supabase = await createClient();
+  const user = await requirePatient();
+  const [{ error: e1 }, { error: e2 }] = await Promise.all([
+    supabase.from("profiles").update({ full_name: parsed.data.full_name }).eq("id", user.id),
+    supabase.rpc("portal_update_contact", { p_phone: parsed.data.phone ?? "" }),
+  ]);
+  if (e1 || e2) return { ok: false, message: "No se pudo guardar." };
+  revalidatePath("/portal", "layout");
+  return { ok: true, message: "Datos actualizados." };
+}
+
+export async function setCommunicationsConsent(granted: boolean): Promise<ActionState> {
+  await requirePatient();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("portal_set_communications_consent", { p_granted: granted });
+  if (error) return { ok: false, message: "No se pudo guardar." };
+  revalidatePath("/portal/perfil");
+  return { ok: true, message: granted ? "Recibirás recordatorios de tus citas." : "Ya no recibirás recordatorios." };
 }

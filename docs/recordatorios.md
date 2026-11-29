@@ -6,3 +6,8 @@
 - **Correo**: Gmail SMTP. Requiere el secreto `SMTP_PASS` (contraseña de aplicación) en *Edge Functions → Secrets*.
 - **WhatsApp (preparado)**: se activa añadiendo `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` y una plantilla aprobada (`WHATSAPP_TEMPLATE`, por defecto `recordatorio_cita`) de WhatsApp Business Cloud API. Se usa cuando el paciente no tiene correo.
 - **Prueba sin enviar**: invocar con `?dry_run=1`.
+
+## Avisos conocidos del asesor de seguridad de Supabase
+
+- `authenticated_security_definer_function_executable` en `portal_appointments`, `portal_measurement_status`, `portal_update_contact` y `portal_set_communications_consent`: **intencionado**. Son la API acotada del portal; cada una actúa únicamente sobre la ficha del paciente autenticado (`private.current_patient_id()`) y existen para no exponer columnas internas (p. ej. notas de las citas).
+- `auth_leaked_password_protection`: solo disponible en el plan Pro.

@@ -60,6 +60,7 @@ const seeds: Seed[] = [
       intolerances: ["lactosa"], aversions: ["hígado", "coliflor"], goals: ["perdida_grasa", "cambio_habitos"],
       sleep_quality: 3, stress_level: 4, hydration_liters: 1.2,
       fasting_enabled: true, fasting_hours: 16, eating_window_start: "12:00", eating_window_end: "20:00", fasting_meals: 3,
+      self_measurement: "semanal",
       female_health: { menstrual_cycle: "regular", contraceptives: false, pregnant: false, lactating: false, pcos: false, endometriosis: false, hot_flashes: false },
     },
     start: { w: 74.5, h: 165, fat: 33, waist: 86, hip: 104 }, trend: -0.8, visits: 7, lastVisitDaysAgo: 6, createdMonthsAgo: 5,

@@ -31,3 +31,8 @@ export function todayIso(): string {
 export function initials(first: string, last?: string | null): string {
   return `${first.charAt(0)}${last?.charAt(0) ?? ""}`.toUpperCase();
 }
+
+/** Fecha ISO (YYYY-MM-DD) de hace `days` días; null si no hay límite. */
+export function isoDaysAgo(days: number | null): string | null {
+  return days ? new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10) : null;
+}

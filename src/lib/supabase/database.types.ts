@@ -175,16 +175,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"patients": {
+                },"patient_preferences": {
                   Row: {
-                    "activity_level": Database["public"]['Enums']["activity_level"],"allergies": (string)[],"allergies_other": string | null,"archived_at": string | null,"aversions": (string)[],"aversions_notes": string | null,"birth_date": string,"clinic_id": string,"created_at": string,"created_by": string | null,"diet_type": string,"diet_type_other": string | null,"eating_window_end": string | null,"eating_window_start": string | null,"email": string | null,"family_history": string | null,"fasting_enabled": boolean,"fasting_hours": number | null,"fasting_meals": number | null,"female_health": NonNullable<Json>,"first_name": string,"goals": (string)[],"goals_notes": string | null,"hydration_liters": number | null,"id": string,"intolerances": (string)[],"is_athlete": boolean,"last_name": string,"male_health": NonNullable<Json>,"medical_history": string | null,"medication": string | null,"occupation": string | null,"other_clinical": string | null,"phone": string | null,"sex": Database["public"]['Enums']["biological_sex"],"sleep_quality": number | null,"sport": string | null,"stress_level": number | null,"training_hours_per_week": number | null,"updated_at": string,"user_id": string | null
+                    "allergies": (string)[],"allergies_other": string | null,"clinic_id": string,"dislikes": (string)[],"intolerances": (string)[],"likes": (string)[],"notes": string | null,"patient_id": string,"reviewed_at": string | null,"reviewed_by": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_level"?: Database["public"]['Enums']["activity_level"],"allergies"?: (string)[],"allergies_other"?: string | null,"archived_at"?: string | null,"aversions"?: (string)[],"aversions_notes"?: string | null,"birth_date": string,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"diet_type"?: string,"diet_type_other"?: string | null,"eating_window_end"?: string | null,"eating_window_start"?: string | null,"email"?: string | null,"family_history"?: string | null,"fasting_enabled"?: boolean,"fasting_hours"?: number | null,"fasting_meals"?: number | null,"female_health"?: NonNullable<Json>,"first_name": string,"goals"?: (string)[],"goals_notes"?: string | null,"hydration_liters"?: number | null,"id"?: string,"intolerances"?: (string)[],"is_athlete"?: boolean,"last_name": string,"male_health"?: NonNullable<Json>,"medical_history"?: string | null,"medication"?: string | null,"occupation"?: string | null,"other_clinical"?: string | null,"phone"?: string | null,"sex": Database["public"]['Enums']["biological_sex"],"sleep_quality"?: number | null,"sport"?: string | null,"stress_level"?: number | null,"training_hours_per_week"?: number | null,"updated_at"?: string,"user_id"?: string | null
+                    "allergies"?: (string)[],"allergies_other"?: string | null,"clinic_id": string,"dislikes"?: (string)[],"intolerances"?: (string)[],"likes"?: (string)[],"notes"?: string | null,"patient_id": string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "activity_level"?: Database["public"]['Enums']["activity_level"],"allergies"?: (string)[],"allergies_other"?: string | null,"archived_at"?: string | null,"aversions"?: (string)[],"aversions_notes"?: string | null,"birth_date"?: string,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"diet_type"?: string,"diet_type_other"?: string | null,"eating_window_end"?: string | null,"eating_window_start"?: string | null,"email"?: string | null,"family_history"?: string | null,"fasting_enabled"?: boolean,"fasting_hours"?: number | null,"fasting_meals"?: number | null,"female_health"?: NonNullable<Json>,"first_name"?: string,"goals"?: (string)[],"goals_notes"?: string | null,"hydration_liters"?: number | null,"id"?: string,"intolerances"?: (string)[],"is_athlete"?: boolean,"last_name"?: string,"male_health"?: NonNullable<Json>,"medical_history"?: string | null,"medication"?: string | null,"occupation"?: string | null,"other_clinical"?: string | null,"phone"?: string | null,"sex"?: Database["public"]['Enums']["biological_sex"],"sleep_quality"?: number | null,"sport"?: string | null,"stress_level"?: number | null,"training_hours_per_week"?: number | null,"updated_at"?: string,"user_id"?: string | null
+                    "allergies"?: (string)[],"allergies_other"?: string | null,"clinic_id"?: string,"dislikes"?: (string)[],"intolerances"?: (string)[],"likes"?: (string)[],"notes"?: string | null,"patient_id"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "patient_preferences_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "patient_preferences_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: true
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"patients": {
+                  Row: {
+                    "activity_level": Database["public"]['Enums']["activity_level"],"allergies": (string)[],"allergies_other": string | null,"archived_at": string | null,"aversions": (string)[],"aversions_notes": string | null,"birth_date": string,"clinic_id": string,"created_at": string,"created_by": string | null,"diet_type": string,"diet_type_other": string | null,"eating_window_end": string | null,"eating_window_start": string | null,"email": string | null,"family_history": string | null,"fasting_enabled": boolean,"fasting_hours": number | null,"fasting_meals": number | null,"female_health": NonNullable<Json>,"first_name": string,"goals": (string)[],"goals_notes": string | null,"hydration_liters": number | null,"id": string,"intolerances": (string)[],"is_athlete": boolean,"last_name": string,"male_health": NonNullable<Json>,"medical_history": string | null,"medication": string | null,"occupation": string | null,"other_clinical": string | null,"phone": string | null,"portal_show_progress": boolean,"self_measurement": string,"sex": Database["public"]['Enums']["biological_sex"],"sleep_quality": number | null,"sport": string | null,"stress_level": number | null,"training_hours_per_week": number | null,"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_level"?: Database["public"]['Enums']["activity_level"],"allergies"?: (string)[],"allergies_other"?: string | null,"archived_at"?: string | null,"aversions"?: (string)[],"aversions_notes"?: string | null,"birth_date": string,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"diet_type"?: string,"diet_type_other"?: string | null,"eating_window_end"?: string | null,"eating_window_start"?: string | null,"email"?: string | null,"family_history"?: string | null,"fasting_enabled"?: boolean,"fasting_hours"?: number | null,"fasting_meals"?: number | null,"female_health"?: NonNullable<Json>,"first_name": string,"goals"?: (string)[],"goals_notes"?: string | null,"hydration_liters"?: number | null,"id"?: string,"intolerances"?: (string)[],"is_athlete"?: boolean,"last_name": string,"male_health"?: NonNullable<Json>,"medical_history"?: string | null,"medication"?: string | null,"occupation"?: string | null,"other_clinical"?: string | null,"phone"?: string | null,"portal_show_progress"?: boolean,"self_measurement"?: string,"sex": Database["public"]['Enums']["biological_sex"],"sleep_quality"?: number | null,"sport"?: string | null,"stress_level"?: number | null,"training_hours_per_week"?: number | null,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "activity_level"?: Database["public"]['Enums']["activity_level"],"allergies"?: (string)[],"allergies_other"?: string | null,"archived_at"?: string | null,"aversions"?: (string)[],"aversions_notes"?: string | null,"birth_date"?: string,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"diet_type"?: string,"diet_type_other"?: string | null,"eating_window_end"?: string | null,"eating_window_start"?: string | null,"email"?: string | null,"family_history"?: string | null,"fasting_enabled"?: boolean,"fasting_hours"?: number | null,"fasting_meals"?: number | null,"female_health"?: NonNullable<Json>,"first_name"?: string,"goals"?: (string)[],"goals_notes"?: string | null,"hydration_liters"?: number | null,"id"?: string,"intolerances"?: (string)[],"is_athlete"?: boolean,"last_name"?: string,"male_health"?: NonNullable<Json>,"medical_history"?: string | null,"medication"?: string | null,"occupation"?: string | null,"other_clinical"?: string | null,"phone"?: string | null,"portal_show_progress"?: boolean,"self_measurement"?: string,"sex"?: Database["public"]['Enums']["biological_sex"],"sleep_quality"?: number | null,"sport"?: string | null,"stress_level"?: number | null,"training_hours_per_week"?: number | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -277,6 +303,17 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"]
             }[]
+                           },
+"portal_measurement_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "mode": string,"next_date": string,"show_progress": boolean
+            }[]
+                           },
+"portal_set_communications_consent":
+{ Args: { "p_granted": boolean }; Returns: undefined
+                           },
+"portal_update_contact":
+{ Args: { "p_phone": string }; Returns: undefined
                            },
 "save_recipe":
 { Args: { "p_id"?: string,"p_ingredients": Json,"p_recipe": Json }; Returns: string

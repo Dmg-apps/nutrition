@@ -221,6 +221,16 @@ function check(cond, msg) {
   await page.click("button:has-text('Registrar')");
   await page.waitForSelector("td:has-text('68,9 kg')");
   check(true, "paciente registra su peso");
+  await page.reload();
+  await page.waitForSelector("text=Tu próximo registro estará disponible");
+  check(!(await page.isVisible("#p_weight")), "frecuencia semanal: no puede volver a registrar hoy");
+  await page.goto(`${BASE}/portal/perfil`);
+  await page.click("label:has-text('Cacahuete')");
+  await page.fill("#pf_likes", "salmón, avena");
+  await page.fill("#pf_dislikes", "berenjena");
+  await page.click("button:has-text('Guardar mis preferencias')");
+  await page.waitForSelector("text=Tu nutricionista revisará");
+  check(true, "el paciente declara alergias y gustos");
   await page.goto(`${BASE}/pacientes`);
   check(page.url().endsWith("/portal"), "paciente no accede al área profesional");
   await page.goto(`${BASE}/dashboard`);
@@ -241,6 +251,24 @@ function check(cond, msg) {
   await mp.click("[role=dialog] a:has-text('Pacientes')");
   await mp.waitForURL("**/pacientes", { waitUntil: "commit" });
   check(!(await mp.isVisible("button[aria-label='Cerrar menú']")), "menú móvil se cierra al navegar");
+
+  // El profesional revisa e incorpora las preferencias declaradas
+  await ctx.clearCookies();
+  await page.goto(`${BASE}/login`);
+  await page.fill("#email", "demo@nutrilife.local");
+  await page.fill("#password", "Demo-Nutri2026");
+  await page.click("button[type=submit]");
+  await page.waitForURL("**/dashboard", { waitUntil: "commit" });
+  await page.goto(`${BASE}/pacientes?q=Lucía`);
+  await page.click("tbody tr a[href^='/pacientes/']");
+  await page.waitForSelector("text=Pendiente de revisar");
+  await page.click("button:has-text('Incorporar a la ficha')");
+  await page.waitForSelector("text=Incorporado a la ficha clínica");
+  await page.reload();
+  check((await page.textContent("main")).includes("Cacahuete"), "alergia declarada incorporada a la ficha");
+  await page.goto(`${page.url().split("?")[0]}?tab=antropometria&periodo=3m&origen=paciente`);
+  await page.waitForSelector("text=Del paciente");
+  check((await page.locator("tbody tr").count()) === 1, "filtro del historial por origen y periodo");
 
   check(errors.length === 0, `sin errores de consola${errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""}`);
   await browser.close();

@@ -6,12 +6,13 @@ import { Alert } from "@/components/ui/misc";
 import { requirePatient } from "@/lib/auth";
 import { GOAL_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate, formatNumber, isoDaysAgo } from "@/lib/utils";
 import { OwnMeasurementForm } from "./own-measurement-form";
 
 export const metadata: Metadata = { title: "Mi portal" };
 
-export default async function PortalPage() {
+export default async function PortalPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+  const { periodo: periodoParam } = await searchParams;
   const user = await requirePatient();
   const supabase = await createClient();
   // RLS: el paciente solo puede leer su propia ficha y mediciones.
@@ -22,12 +23,19 @@ export default async function PortalPage() {
     .order("measured_at", { ascending: true });
 
   const { data: myAppts } = await supabase.rpc("portal_appointments");
+  const { data: statusRows } = await supabase.rpc("portal_measurement_status");
+  const mstatus = statusRows?.[0] ?? { mode: "desactivado", next_date: null, show_progress: true };
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const canMeasure = mstatus.mode !== "desactivado" && !!mstatus.next_date && mstatus.next_date <= todayIso;
+  const periodo = ["3m", "6m", "12m"].includes(periodoParam ?? "") ? periodoParam! : "todo";
+  const days = periodo === "3m" ? 92 : periodo === "6m" ? 183 : periodo === "12m" ? 366 : null;
+  const fromIso = isoDaysAgo(days);
   const nextAppts = (myAppts ?? []).filter((a) => a.status !== "cancelada" && new Date(a.starts_at) > new Date()).slice(0, 3);
 
   if (!me) {
     return <Alert tone="warning" title="Ficha no encontrada">Contacta con tu nutricionista.</Alert>;
   }
-  const list = ms ?? [];
+  const list = (ms ?? []).filter((m) => !fromIso || m.measured_at >= fromIso);
   const weight = list.filter((m) => m.weight_kg != null).map((m) => ({ date: m.measured_at, value: Number(m.weight_kg) }));
   const waist = list.filter((m) => m.waist_cm != null).map((m) => ({ date: m.measured_at, value: Number(m.waist_cm) }));
 
@@ -73,20 +81,49 @@ export default async function PortalPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Registrar medición</CardTitle>
-          <CardDescription>Pésate en ayunas y a la misma hora para que los datos sean comparables.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <OwnMeasurementForm />
-        </CardContent>
-      </Card>
+      {mstatus.mode !== "desactivado" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Registrar medición</CardTitle>
+            <CardDescription>
+              {canMeasure
+                ? "Pésate en ayunas y a la misma hora para que los datos sean comparables."
+                : `Tu próximo registro estará disponible el ${formatDate(mstatus.next_date)}. Tu nutricionista ha marcado esta frecuencia para ti.`}
+            </CardDescription>
+          </CardHeader>
+          {canMeasure && (
+            <CardContent>
+              <OwnMeasurementForm />
+            </CardContent>
+          )}
+        </Card>
+      )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <MetricChart title="Peso" unit="kg" data={weight} />
-        <MetricChart title="Cintura" unit="cm" data={waist} />
-      </div>
+      {mstatus.show_progress && (ms ?? []).length > 0 && (
+        <div className="flex w-fit gap-0.5 rounded-md bg-sand-100 p-0.5" aria-label="Periodo">
+          {[
+            ["3m", "3 meses"],
+            ["6m", "6 meses"],
+            ["12m", "12 meses"],
+            ["todo", "Todo"],
+          ].map(([k, l]) => (
+            <a
+              key={k}
+              href={`/portal?periodo=${k}`}
+              aria-current={periodo === k ? "true" : undefined}
+              className={`rounded px-2.5 py-1 text-xs font-medium ${periodo === k ? "bg-white text-ink shadow-[0_0_0_1px_var(--color-sand-200)]" : "text-ink-muted hover:text-ink"}`}
+            >
+              {l}
+            </a>
+          ))}
+        </div>
+      )}
+      {mstatus.show_progress && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <MetricChart title="Peso" unit="kg" data={weight} />
+          <MetricChart title="Cintura" unit="cm" data={waist} />
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -97,7 +134,7 @@ export default async function PortalPage() {
         </CardContent>
       </Card>
 
-      {list.length > 0 && (
+      {mstatus.show_progress && list.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Historial</CardTitle>

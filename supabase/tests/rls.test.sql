@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(38);
+select plan(47);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -112,6 +112,13 @@ select is((select count(*)::int from public.measurements), 1, 'el paciente solo 
 select is((select count(*)::int from public.consultation_notes), 0, 'el paciente NO ve notas internas');
 select is((select count(*)::int from public.profiles), 1, 'el paciente solo ve su perfil');
 
+select throws_ok($$ insert into public.measurements (patient_id, weight_kg)
+  values ('20000000-0000-0000-0000-0000000000a1', 60) $$, '42501', null,
+  'sin permiso del profesional el paciente no registra mediciones');
+reset role;
+update public.patients set self_measurement = 'semanal' where id = '20000000-0000-0000-0000-0000000000a1';
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+
 insert into public.measurements (patient_id, weight_kg, source)
 values ('20000000-0000-0000-0000-0000000000a1', 59.5, 'nutritionist');
 select is((select source::text from public.measurements where weight_kg = 59.5), 'patient',
@@ -120,6 +127,35 @@ select is((select source::text from public.measurements where weight_kg = 59.5),
 select throws_ok($$ insert into public.measurements (patient_id, weight_kg)
   values ('20000000-0000-0000-0000-0000000000a2', 70) $$, '42501', null,
   'el paciente no puede registrar datos de otro paciente');
+select throws_ok($$ insert into public.measurements (patient_id, weight_kg)
+  values ('20000000-0000-0000-0000-0000000000a1', 59) $$, '42501', null,
+  'con frecuencia semanal no puede volver a registrar hasta pasados 7 días');
+select is((select next_date from public.portal_measurement_status()), current_date + 7, 'el portal indica la próxima fecha disponible');
+
+-- Preferencias declaradas por el paciente
+insert into public.patient_preferences (patient_id, allergies, likes, dislikes)
+values ('20000000-0000-0000-0000-0000000000a1', '{cacahuete}', '{salmón,avena}', '{coliflor}');
+select is((select clinic_id from public.patient_preferences), '10000000-0000-0000-0000-00000000000a'::uuid,
+  'las preferencias se asignan a la consulta del paciente');
+select throws_ok($$ insert into public.patient_preferences (patient_id) values ('20000000-0000-0000-0000-0000000000a2') $$,
+  '42501', null, 'el paciente no puede declarar preferencias de otro');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+update public.patient_preferences set allergies = '{}', reviewed_at = now() where patient_id = '20000000-0000-0000-0000-0000000000a1';
+reset role;
+select is((select allergies from public.patient_preferences), '{cacahuete}'::text[],
+  'el profesional no puede borrar lo que declara el paciente');
+select ok((select reviewed_at is not null from public.patient_preferences), 'el profesional puede marcarlas como revisadas');
+
+update public.patients set portal_show_progress = false where id = '20000000-0000-0000-0000-0000000000a1';
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.measurements), 0, 'si el profesional oculta la evolución, el paciente no ve sus mediciones');
+reset role;
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select is((select count(*)::int from public.patient_preferences), 0, 'Nutri B no ve preferencias de pacientes de A');
+reset role;
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 
 update public.patients set first_name = 'Cambiado' where id = '20000000-0000-0000-0000-0000000000a1';
 select throws_ok($$ insert into public.patients (first_name, last_name, birth_date, sex)
