@@ -33,11 +33,11 @@ await admin.from("clinics").delete().eq("name", "Consulta Demo NutriLife");
 const nutriId = await ensureUser(NUTRI_EMAIL);
 const { data: clinic } = await admin
   .from("clinics")
-  .insert({ name: "Consulta Demo NutriLife", professional_name: "Alba Demo", professional_id: "DEMO-0000", email: NUTRI_EMAIL })
+  .insert({ name: "Consulta Demo NutriLife", professional_name: "Álex Demo", professional_id: "DEMO-0000", email: NUTRI_EMAIL })
   .select("id")
   .single();
 if (!clinic) throw new Error("No se pudo crear la consulta demo");
-await admin.from("profiles").insert({ id: nutriId, clinic_id: clinic.id, role: "nutritionist", full_name: "Alba Demo" });
+await admin.from("profiles").insert({ id: nutriId, clinic_id: clinic.id, role: "nutritionist", full_name: "Álex Demo" });
 
 const today = new Date();
 const daysAgo = (n: number) => new Date(today.getTime() - n * 86_400_000).toISOString().slice(0, 10);
