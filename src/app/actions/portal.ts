@@ -104,7 +104,6 @@ export async function updateMyContact(_prev: ActionState, formData: FormData): P
 
 const CONSENT_MESSAGES: Record<string, [string, string]> = {
   tratamiento_datos: ["Consentimiento de tratamiento de datos registrado.", "Has retirado el consentimiento de tratamiento de datos. Tu nutricionista se pondrá en contacto contigo."],
-  tratamiento_ia: ["Has autorizado el uso de herramientas de IA.", "Ya no se usarán herramientas de IA con tus datos."],
   comunicaciones: ["Recibirás recordatorios de tus citas.", "Ya no recibirás recordatorios."],
 };
 

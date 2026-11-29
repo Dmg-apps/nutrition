@@ -72,6 +72,12 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .eq("patient_id", id)
     .order("created_at", { ascending: false })
     .limit(3);
+  const { data: labReports } = await supabase
+    .from("lab_reports")
+    .select("id, doc_type, status, report_date, created_at, lab_results(status)")
+    .eq("patient_id", id)
+    .order("created_at", { ascending: false })
+    .limit(3);
   const { data: declaredPrefs } = await supabase.from("patient_preferences").select("*").eq("patient_id", id).maybeSingle();
   const { data: upcomingAppts } = await supabase
     .from("appointments")
@@ -272,6 +278,33 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 </ul>
               ) : (
                 <p className="text-[13px] text-ink-faint">Sin planes todavía.</p>
+              )}
+            </div>
+            <div className="border-t border-sand-200 pt-6">
+              <div className="mb-3 flex items-baseline justify-between">
+                <p className="text-xs font-medium text-ink-muted">Analíticas</p>
+                <Link href={`/analiticas?paciente=${patient.id}`} className="text-[11px] font-medium text-ink-muted hover:text-ink">
+                  + Subir
+                </Link>
+              </div>
+              {labReports?.length ? (
+                <ul className="grid gap-1.5 text-[13px]">
+                  {labReports.map((r) => {
+                    const out = r.lab_results.filter((x) => x.status === "alto" || x.status === "bajo").length;
+                    return (
+                      <li key={r.id}>
+                        <Link href={`/analiticas/${r.id}`} className="flex justify-between gap-2 hover:underline">
+                          <span>{formatDate(r.report_date ?? r.created_at)}</span>
+                          <span className="text-xs text-ink-muted">
+                            {r.status === "confirmado" ? `${out} fuera de rango` : r.status === "extraido" ? "Por confirmar" : r.status === "error" ? "Error" : "Subido"}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-ink-faint">Sin documentos.</p>
               )}
             </div>
             <div className="border-t border-sand-200 pt-6">

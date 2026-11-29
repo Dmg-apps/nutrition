@@ -97,11 +97,6 @@ export const CONSENT_TYPES = [
     description: "Necesario para gestionar la ficha clínica y el seguimiento nutricional (art. 9.2 RGPD).",
   },
   {
-    value: "tratamiento_ia",
-    label: "Uso de herramientas de IA",
-    description: "Análisis de documentos y apoyo a la elaboración de planes con datos seudonimizados.",
-  },
-  {
     value: "comunicaciones",
     label: "Comunicaciones y recordatorios",
     description: "Recordatorios de citas y mensajes relacionados con el seguimiento.",

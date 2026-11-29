@@ -135,7 +135,7 @@ function check(cond, msg) {
   await page.screenshot({ path: `${OUT}/07-antropometria.png`, fullPage: true });
 
   // Módulo pendiente es honesto
-  await page.goto(`${BASE}/analiticas`);
+  await page.goto(`${BASE}/informes`);
   check(await page.isVisible("text=todavía no está conectado"), "módulo pendiente sin simulación");
 
   // Agenda
@@ -298,6 +298,9 @@ function check(cond, msg) {
   await page.fill("#password", "Demo-Nutri2026");
   await page.click("button[type=submit]");
   await page.waitForURL("**/dashboard", { waitUntil: "commit" });
+  await page.waitForSelector("text=Requiere tu atención");
+  check(await page.isVisible("text=Ha pedido cambios en sus alergias o gustos"), "el inicio avisa de las solicitudes de los pacientes");
+  check(await page.isVisible("text=Ha registrado una medición"), "el inicio avisa de las mediciones del paciente");
   await page.goto(`${BASE}/pacientes?q=Lucía`);
   await page.click("tbody tr a[href^='/pacientes/']");
   await page.waitForSelector("text=Pendiente de revisar");

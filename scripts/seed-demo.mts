@@ -151,7 +151,6 @@ for (const s of seeds) {
     });
     await admin.from("consents").insert([
       { patient_id: p.id, clinic_id: clinic.id, consent_type: "tratamiento_datos", version: "2026-11", granted: true },
-      { patient_id: p.id, clinic_id: clinic.id, consent_type: "tratamiento_ia", version: "2026-11", granted: true },
     ]);
   }
 }

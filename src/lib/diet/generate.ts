@@ -46,6 +46,8 @@ export interface PseudonymizedProfile {
   likes: string[];
   medicalNotes: string[];
   athlete: string | null;
+  /** Hallazgos de analíticas CONFIRMADAS por el profesional (p. ej. "Ferritina: bajo"). */
+  labFindings: string[];
 }
 
 export interface GeneratedMeal {
@@ -205,6 +207,9 @@ export async function generateWithAi(input: {
     params.budget ? `PRESUPUESTO: ${params.budget}.` : "",
     params.cookingTime ? `TIEMPO MÁXIMO DE COCINA POR COMIDA: ${params.cookingTime} min.` : "",
     profile.likes.length ? `PREFERENCIAS DEL PACIENTE (incluir cuando sea posible): ${profile.likes.join(", ")}.` : "",
+    profile.labFindings.length
+      ? `ANALÍTICA CONFIRMADA (valores fuera de rango; orienta la elección de alimentos y las recomendaciones, sin diagnosticar): ${profile.labFindings.join("; ")}.`
+      : "",
     "ALIMENTOS PERMITIDOS (código|nombre|kcal|prot|hidr|grasas por 100 g):",
     foodsTable,
     recipes.length ? "RECETAS PERMITIDAS (código|nombre|momentos|energía|tiempo):" : "",

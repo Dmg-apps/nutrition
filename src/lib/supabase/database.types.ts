@@ -271,6 +271,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"lab_reports": {
+                  Row: {
+                    "ai_model": string | null,"clinic_id": string,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"created_by": string | null,"doc_type": string,"error_message": string | null,"file_name": string,"file_path": string,"id": string,"interpretation": Json | null,"interpreted_at": string | null,"lab_name": string | null,"mime_type": string,"patient_id": string,"report_date": string | null,"size_bytes": number,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_model"?: string | null,"clinic_id": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"doc_type"?: string,"error_message"?: string | null,"file_name": string,"file_path": string,"id"?: string,"interpretation"?: Json | null,"interpreted_at"?: string | null,"lab_name"?: string | null,"mime_type": string,"patient_id": string,"report_date"?: string | null,"size_bytes": number,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "ai_model"?: string | null,"clinic_id"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"created_by"?: string | null,"doc_type"?: string,"error_message"?: string | null,"file_name"?: string,"file_path"?: string,"id"?: string,"interpretation"?: Json | null,"interpreted_at"?: string | null,"lab_name"?: string | null,"mime_type"?: string,"patient_id"?: string,"report_date"?: string | null,"size_bytes"?: number,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lab_reports_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lab_reports_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lab_results": {
+                  Row: {
+                    "ai_comment": string | null,"biomarker": string,"clinic_id": string,"created_by": string | null,"edited": boolean,"id": string,"patient_id": string,"position": number,"ref_high": number | null,"ref_low": number | null,"ref_text": string | null,"report_id": string,"source_page": number | null,"status": string,"unit": string | null,"value_num": number | null,"value_text": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_comment"?: string | null,"biomarker": string,"clinic_id": string,"created_by"?: string | null,"edited"?: boolean,"id"?: string,"patient_id": string,"position"?: number,"ref_high"?: number | null,"ref_low"?: number | null,"ref_text"?: string | null,"report_id": string,"source_page"?: number | null,"status"?: string,"unit"?: string | null,"value_num"?: number | null,"value_text"?: string | null
+                  }
+                  Update: {
+                    "ai_comment"?: string | null,"biomarker"?: string,"clinic_id"?: string,"created_by"?: string | null,"edited"?: boolean,"id"?: string,"patient_id"?: string,"position"?: number,"ref_high"?: number | null,"ref_low"?: number | null,"ref_text"?: string | null,"report_id"?: string,"source_page"?: number | null,"status"?: string,"unit"?: string | null,"value_num"?: number | null,"value_text"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lab_results_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lab_results_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lab_results_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: false
+      referencedRelation: "lab_reports"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"measurements": {
                   Row: {
                     "bmi": number | null,"body_fat_pct": number | null,"clinic_id": string,"created_at": string,"created_by": string | null,"height_cm": number | null,"hip_cm": number | null,"id": string,"measured_at": string,"muscle_mass_kg": number | null,"notes": string | null,"other_perimeters": NonNullable<Json>,"patient_id": string,"source": Database["public"]['Enums']["measurement_source"],"waist_cm": number | null,"weight_kg": number | null
@@ -444,6 +502,9 @@ isOneToOne: false
                            },
 "save_diet_plan_content":
 { Args: { "p_meals": Json,"p_plan": string,"p_recommendations"?: Json }; Returns: undefined
+                           },
+"save_lab_results":
+{ Args: { "p_confirm": boolean,"p_report": string,"p_results": Json }; Returns: undefined
                            },
 "save_recipe":
 { Args: { "p_id"?: string,"p_ingredients": Json,"p_recipe": Json }; Returns: string

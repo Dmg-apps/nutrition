@@ -16,7 +16,8 @@
     "crear-nutricionista": "node --env-file=.env.local scripts/create-nutritionist.mts",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "test:e2e": "node e2e/smoke.cjs"
+    "test:e2e": "node e2e/smoke.cjs",
+    "test:e2e:ia": "node e2e/labs-ai.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

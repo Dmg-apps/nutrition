@@ -52,11 +52,10 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
   const p = parsed.data;
   const supabase = await createClient();
 
-  const [{ data: patient }, { data: lastMeasures }, { data: prefs }, { data: aiConsent }] = await Promise.all([
+  const [{ data: patient }, { data: lastMeasures }, { data: prefs }] = await Promise.all([
     supabase.from("patients").select("*").eq("id", p.patient_id).maybeSingle(),
     supabase.from("measurements").select("weight_kg, height_cm, body_fat_pct, measured_at").eq("patient_id", p.patient_id).order("measured_at", { ascending: false }).limit(20),
     supabase.from("patient_preferences").select("allergies, intolerances, dislikes, likes").eq("patient_id", p.patient_id).maybeSingle(),
-    supabase.from("consents").select("granted").eq("patient_id", p.patient_id).eq("consent_type", "tratamiento_ia").order("recorded_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!patient) return { ok: false, message: "Paciente no encontrado." };
 
@@ -116,18 +115,20 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
   let aiModel: string | null = null;
 
   if (p.mode === "ia") {
-    if (aiConsent?.granted !== true) {
-      return {
-        ok: false,
-        message: "Falta el consentimiento de «Uso de herramientas de IA» de este paciente. Regístralo en su ficha (Privacidad y acceso) o crea el plan sin IA.",
-      };
-    }
     const [{ data: foodRows }, { data: recipeRows }] = await Promise.all([
       supabase.from("foods").select(FOOD_COMPOSITION_COLUMNS).order("name"),
       p.source === "alimentos"
         ? Promise.resolve({ data: [] as never[] })
         : supabase.from("recipes").select(`id, name, meal_types, servings, prep_minutes, recipe_ingredients(grams, food:foods(${FOOD_COMPOSITION_COLUMNS}))`),
     ]);
+    const { data: labRows } = await supabase
+      .from("lab_results")
+      .select("biomarker, status, value_num, unit, lab_reports!inner(status, report_date, created_at)")
+      .eq("patient_id", patient.id)
+      .eq("lab_reports.status", "confirmado")
+      .in("status", ["bajo", "alto"])
+      .limit(40);
+    const labFindings = [...new Map((labRows ?? []).map((r) => [r.biomarker.toLowerCase(), `${r.biomarker}: ${r.status}${r.value_num !== null ? ` (${r.value_num} ${r.unit ?? ""})` : ""}`])).values()].slice(0, 15);
     const recipes: RecipeForPlan[] = ((recipeRows ?? []) as unknown as Array<RecipeForPlan & { recipe_ingredients: RecipeForPlan["ingredients"] }>).map((r) => ({
       ...r,
       ingredients: r.recipe_ingredients,
@@ -144,6 +145,7 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
           likes: prefs?.likes ?? [],
           medicalNotes: [patient.medication ? "toma medicación (revisar interacciones)" : "", patient.medical_history ? "tiene antecedentes clínicos" : ""].filter(Boolean),
           athlete: patient.is_athlete ? `${patient.sport ?? "deporte"}, ${patient.training_hours_per_week ?? "?"} h/semana` : null,
+          labFindings,
         },
         requirements,
         params,

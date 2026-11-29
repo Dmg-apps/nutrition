@@ -31,7 +31,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Herramientas clínicas",
     items: [
-      { href: "/analiticas", label: "Analíticas", icon: FlaskConical, soon: true },
+      { href: "/analiticas", label: "Analíticas", icon: FlaskConical },
       { href: "/dietas", label: "Generador de dietas", icon: Sparkles },
       { href: "/recetario", label: "Recetario", icon: ChefHat },
     ],
@@ -69,6 +69,6 @@ export function breadcrumbsFor(pathname: string): Array<{ href: string; label: s
   const parts = pathname.split("/").filter(Boolean);
   return parts.map((seg, i) => ({
     href: `/${parts.slice(0, i + 1).join("/")}`,
-    label: SEGMENT_LABEL[seg] ?? (/^[0-9a-f-]{36}$/.test(seg) ? (parts[i - 1] === "recetario" ? "Receta" : parts[i - 1] === "dietas" ? "Plan" : parts[i - 1] === "agenda" ? "Cita" : "Ficha") : seg),
+    label: SEGMENT_LABEL[seg] ?? (/^[0-9a-f-]{36}$/.test(seg) ? (parts[i - 1] === "recetario" ? "Receta" : parts[i - 1] === "dietas" ? "Plan" : parts[i - 1] === "agenda" ? "Cita" : parts[i - 1] === "analiticas" ? "Documento" : "Ficha") : seg),
   }));
 }

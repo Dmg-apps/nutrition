@@ -70,7 +70,7 @@ npm run test:e2e        # prueba de humo con navegador real
 | Dashboard (pacientes, seguimiento, actividad) | ✅ parcial (citas e ingresos con sus módulos) |
 | Recetario + base de alimentos (USDA SR28, 177 alimentos en español + alimentos propios, fotos privadas) | ✅ |
 | Generador de dietas con IA (Gemini) + editor, aprobación, versiones, portal y lista de la compra | ✅ (IA gratuita: solo datos ficticios) |
-| Analíticas con IA | ⏳ (requiere IA de pago con región UE para pacientes reales) |
+| Analíticas con IA: subida privada, transcripción, estado determinista, confirmación e interpretación separada | ✅ (IA gratuita: solo documentos ficticios) |
 | Agenda y recordatorios (Edge Function + pg_cron) | ✅ (falta `SMTP_PASS` en Supabase para enviar) |
 | Facturación Verifactu y cobros | ⏳ |
 | Informes PDF | ⏳ |

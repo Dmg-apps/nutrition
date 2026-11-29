@@ -36,11 +36,12 @@ export async function chatJson<T>(opts: {
   schemaName: string;
   temperature?: number;
   timeoutMs?: number;
+  models?: string[];
 }): Promise<{ data: T; model: string }> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AiNotConfiguredError("Falta GEMINI_API_KEY en el servidor.");
   const errors: string[] = [];
-  for (const model of aiModels()) {
+  for (const model of opts.models ?? aiModels()) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 75_000);

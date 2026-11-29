@@ -16,7 +16,6 @@ export interface PatientOption {
   name: string;
   firstGoal: string;
   hasMeasurement: boolean;
-  aiConsent: boolean;
   fasting: string | null;
 }
 
@@ -81,15 +80,6 @@ export function NewPlanForm({ patients, initialPatient, aiReady }: { patients: P
           ))}
         </div>
         {!aiReady && <p className="text-xs text-ink-muted">La IA no está configurada en el servidor (falta GEMINI_API_KEY).</p>}
-        {mode === "ia" && patient && !patient.aiConsent && (
-          <Alert tone="warning">
-            Falta el consentimiento de uso de IA de este paciente. Regístralo en{" "}
-            <Link href={`/pacientes/${patient.id}?tab=privacidad`} className="font-medium underline">
-              su ficha
-            </Link>
-            .
-          </Alert>
-        )}
         {mode === "ia" && (
           <Alert tone="warning" title="Versión de pruebas">
             La IA gratuita de Google puede usar los datos enviados. Úsala solo con pacientes ficticios. Nunca se envían nombre ni datos de contacto.
