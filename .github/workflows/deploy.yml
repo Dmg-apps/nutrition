@@ -1,0 +1,35 @@
+name: Publicar en Cloudflare
+
+# Publica la app en https://app.nutrilife.workers.dev en cada cambio de main.
+# Requiere el secreto CLOUDFLARE_API_TOKEN (plantilla "Edit Cloudflare Workers")
+# en Settings → Secrets and variables → Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 1171ae6d1887ab89bd3f57ef875eef40
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Sin .env.local en CI: se usan los valores públicos de .env.production.
+      - name: Compilar y publicar
+        run: npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy

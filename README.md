@@ -55,7 +55,7 @@ npm run test:e2e        # prueba de humo con navegador real
 ## Producción
 
 - **Supabase**: proyecto `NutriLife` (UE). Las migraciones de `supabase/migrations` ya están aplicadas.
-- **Cloudflare**: `npx wrangler login`, `npx wrangler secret put SUPABASE_SECRET_KEY` y `npm run deploy` desde una copia **sin `.env.local`** (si existe, sus valores locales tienen prioridad sobre `.env.production`).
+- **Cloudflare**: se publica automáticamente en https://app.nutrilife.workers.dev con cada cambio en `main` (`.github/workflows/deploy.yml`, requiere el secreto `CLOUDFLARE_API_TOKEN`). La clave `SUPABASE_SECRET_KEY` se guarda como secreto del Worker. Si publicas a mano, hazlo desde una copia **sin `.env.local`**.
 - **Copias de seguridad**: `.github/workflows/backup.yml` (diaria, cifrada con `age`, también evita la pausa por inactividad). Requiere los secretos indicados en el propio archivo.
 
 ## Estado de los módulos
