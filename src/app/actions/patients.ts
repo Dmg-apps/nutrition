@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { fixedMealsSchema } from "@/lib/diet/fixed-meals";
 import { requireNutritionist } from "@/lib/auth";
 import { CONSENT_TYPES, CONSENT_VERSION } from "@/lib/patients/constants";
 import { patientFormDataToObject, patientSchema } from "@/lib/patients/schema";
@@ -321,4 +322,17 @@ export async function reviewPatientPreferences(patientId: string, apply: boolean
   if (error) return { ok: false, message: GENERIC_ERROR };
   revalidatePath(`/pacientes/${patientId}`);
   return { ok: true, message: apply ? "Cambios aplicados a la ficha clínica." : "Solicitud revisada sin cambios en la ficha." };
+}
+
+/** Guarda las comidas fijas de la ficha (las respeta el generador de dietas). */
+export async function saveFixedMeals(patientId: string, meals: unknown): Promise<ActionState> {
+  await requireNutritionist();
+  if (!uuid.safeParse(patientId).success) return { ok: false, message: "Paciente no válido" };
+  const parsed = fixedMealsSchema.safeParse(meals);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Revisa las comidas fijas." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("patients").update({ fixed_meals: parsed.data }).eq("id", patientId);
+  if (error) return { ok: false, message: GENERIC_ERROR };
+  revalidatePath(`/pacientes/${patientId}`);
+  return { ok: true, message: parsed.data.length ? "Comidas fijas guardadas." : "Comidas fijas eliminadas." };
 }

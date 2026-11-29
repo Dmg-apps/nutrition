@@ -13,6 +13,8 @@ import { EvolutionPdfButton } from "@/components/pdf/pdf-download";
 import { buildEvolutionData, getBranding } from "@/lib/pdf/data";
 import { PortalSettings } from "@/components/patients/portal-settings";
 import { PreferencesReview } from "@/components/patients/preferences-review";
+import { FixedMealsEditor } from "@/components/patients/fixed-meals-editor";
+import { parseFixedMealRequests, parseFixedMeals } from "@/lib/diet/fixed-meals";
 import { RequirementsCalculator, type CalculatorPatient } from "@/components/patients/requirements-calculator";
 import { RowDelete } from "@/components/patients/row-delete";
 import { Badge } from "@/components/ui/badge";
@@ -89,6 +91,17 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .gte("starts_at", new Date().toISOString())
     .order("starts_at")
     .limit(3);
+  const fixedMeals = parseFixedMeals(patient.fixed_meals);
+  const fixedFoodIds = [...new Set(fixedMeals.flatMap((m) => m.items.map((i) => i.food_id)))];
+  const { data: fixedFoods } = fixedFoodIds.length ? await supabase.from("foods").select("id, kcal").in("id", fixedFoodIds) : { data: [] };
+  const fixedKcal = Object.fromEntries((fixedFoods ?? []).map((f) => [f.id, Number(f.kcal)]));
+  // Solicitudes del portal aún sin revisar que no coinciden ya con lo configurado en la ficha.
+  const prefsPending = !!declaredPrefs && (!declaredPrefs.reviewed_at || declaredPrefs.reviewed_at < declaredPrefs.updated_at);
+  const fixedRequests = prefsPending
+    ? parseFixedMealRequests(declaredPrefs?.fixed_meals).filter(
+        (r) => !fixedMeals.some((m) => m.slot === r.slot && m.title.trim().toLowerCase() === r.description.trim().toLowerCase()),
+      )
+    : [];
   const evolutionPdf = tab === "antropometria" ? await buildEvolutionData(supabase, id, await getBranding(supabase)) : null;
   const age = ageInYears(patient.birth_date);
   const fh = patient.female_health as Partial<FemaleHealth>;
@@ -165,7 +178,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
         <div className="mb-5">
           <PreferencesReview
             patientId={patient.id}
-            prefs={declaredPrefs}
+            prefs={{ ...declaredPrefs, fixed_meals: fixedRequests }}
             recorded={{ allergies: patient.allergies, intolerances: patient.intolerances, allergies_other: patient.allergies_other, aversions: patient.aversions }}
           />
         </div>
@@ -219,6 +232,10 @@ export default async function PatientPage({ params, searchParams }: Params) {
                     : null}
                 </Property>
               </PropertyList>
+            </Section>
+            <Section title="Comidas fijas">
+              <p className="mb-3 text-xs text-ink-muted">Lo que el paciente quiere comer siempre. El generador de dietas las pone todos los días en ese momento.</p>
+              <FixedMealsEditor patientId={patient.id} initial={fixedMeals} kcalPer100g={fixedKcal} requests={fixedRequests} />
             </Section>
             <Section title={patient.sex === "female" ? "Salud de la mujer" : "Salud del hombre"}>
               <PropertyList>

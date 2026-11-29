@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { formatDate } from "@/lib/utils";
+import { parseFixedMealRequests, sortBySlot } from "@/lib/diet/fixed-meals";
+import { MEAL_LABEL } from "@/lib/nutrition/schedule";
 
 export interface DeclaredPreferences {
   allergies: string[];
@@ -15,6 +17,7 @@ export interface DeclaredPreferences {
   likes: string[];
   dislikes: string[];
   notes: string | null;
+  fixed_meals?: unknown;
   updated_at: string;
   reviewed_at: string | null;
 }
@@ -120,6 +123,19 @@ export function PreferencesReview({ patientId, prefs, recorded }: { patientId: s
         <dt className="text-xs text-ink-muted">Le gusta</dt>
         <dd>{prefs.likes.length ? prefs.likes.join(", ") : <span className="text-ink-faint">—</span>}</dd>
       </dl>
+      {parseFixedMealRequests(prefs.fixed_meals).length > 0 && (
+        <dl className="mt-1 grid gap-1 text-[13px] sm:grid-cols-[150px_1fr]">
+          <dt className="text-xs text-ink-muted">Comidas fijas</dt>
+          <dd className="grid gap-0.5">
+            {sortBySlot(parseFixedMealRequests(prefs.fixed_meals)).map((r) => (
+              <span key={r.slot}>
+                <span className="text-ink-muted">{MEAL_LABEL[r.slot]}:</span> {r.description}
+              </span>
+            ))}
+            <span className="text-[11px] text-ink-faint">Configúralas con alimentos y cantidades en «Comidas fijas» (pestaña Resumen).</span>
+          </dd>
+        </dl>
+      )}
       {prefs.notes && <p className="mt-2 text-xs text-ink-soft">Comentario del paciente: {prefs.notes}</p>}
       {pendingReview && removesAllergy && (
         <p className="mt-3 text-[11px] font-medium text-danger-600">

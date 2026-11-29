@@ -16,6 +16,7 @@ import {
   type PlanFood,
   type PlanItem,
 } from "./plan";
+import { applyFixedMeals, type ResolvedFixedMeal } from "./fixed-meals";
 
 export interface RecipeForPlan {
   id: string;
@@ -58,6 +59,8 @@ export interface GeneratedMeal {
   recipe_id: string | null;
   target_kcal: number;
   items: PlanItem[];
+  /** Comida fija del paciente (no se reequilibra). */
+  fixed?: boolean;
 }
 
 export interface GenerationResult {
@@ -154,10 +157,14 @@ export async function generateWithAi(input: {
   foods: PlanFood[];
   recipes: RecipeForPlan[];
   constraints: PatientConstraints;
+  fixedMeals?: ResolvedFixedMeal[];
 }): Promise<GenerationResult> {
   const { profile, requirements: req, params, constraints } = input;
-  const warnings: string[] = [];
-  const skeleton = skeletonFor(req, params);
+  const prepared = applyFixedMeals(skeletonFor(req, params), input.fixedMeals ?? [], constraints, req.targetKcal);
+  const warnings: string[] = [...prepared.warnings];
+  const skeleton = prepared.skeleton;
+  const fixedBySlot = prepared.fixed;
+  const aiSkeleton = skeleton.filter((s) => !fixedBySlot.has(s.slot));
 
   // 1. Candidatos seguros (filtro determinista ANTES de la IA)
   const foods = allowedFoods(input.foods, constraints);
@@ -202,7 +209,12 @@ export async function generateWithAi(input: {
     "REQUERIMIENTOS DIARIOS (calculados por el motor, no los cambies):",
     JSON.stringify({ kcal: req.targetKcal, proteinas_g: req.proteinG, hidratos_g: req.carbsG, grasas_g: req.fatG, fibra_g: req.fiberG, agua_l: req.waterL }),
     `HUECOS POR DÍA (${params.days} días):`,
-    JSON.stringify(skeleton.map((s) => ({ slot: s.slot, hora: s.time, kcal: s.kcal }))),
+    JSON.stringify(aiSkeleton.map((s) => ({ slot: s.slot, hora: s.time, kcal: s.kcal }))),
+    fixedBySlot.size
+      ? `COMIDAS FIJAS (decididas por el profesional, se repiten todos los días; NO las propongas, pero tenlas en cuenta para variar y complementar el resto): ${[...fixedBySlot.values()]
+          .map((m) => `${m.slot}: ${m.title} (${m.items.map((i) => i.food.name).join(", ")})`)
+          .join("; ")}.`
+      : "",
     params.fasting ? `AYUNO INTERMITENTE: todas las comidas dentro de ${params.window.start}–${params.window.end}.` : "",
     params.budget ? `PRESUPUESTO: ${params.budget}.` : "",
     params.cookingTime ? `TIEMPO MÁXIMO DE COCINA POR COMIDA: ${params.cookingTime} min.` : "",
@@ -214,7 +226,9 @@ export async function generateWithAi(input: {
     foodsTable,
     recipes.length ? "RECETAS PERMITIDAS (código|nombre|momentos|energía|tiempo):" : "",
     recipesTable,
-    `Devuelve days con day = 1..${params.days} y, en cada uno, exactamente estos slots: ${skeleton.map((s) => s.slot).join(", ")}.`,
+    aiSkeleton.length
+      ? `Devuelve days con day = 1..${params.days} y, en cada uno, exactamente estos slots: ${aiSkeleton.map((s) => s.slot).join(", ")}.`
+      : "Todas las comidas son fijas: devuelve days como lista vacía y rellena solo recommendations.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -227,6 +241,22 @@ export async function generateWithAi(input: {
   for (let d = 0; d < params.days; d++) {
     const aiDay = data.days?.find((x) => x.day === d + 1) ?? data.days?.[d];
     for (const slot of skeleton) {
+      const fixed = fixedBySlot.get(slot.slot);
+      if (fixed) {
+        // Comida fija: mismos alimentos todos los días; cantidades exactas o ajustadas a las kcal del hueco.
+        const items = fixed.items.map((i) => ({ ...i }));
+        meals.push({
+          day_index: d,
+          slot: slot.slot,
+          meal_time: slot.time,
+          title: fixed.title,
+          recipe_id: null,
+          target_kcal: slot.kcal,
+          items: fixed.exact ? items : scaleMealToTarget(items, slot.kcal).items,
+          fixed: true,
+        });
+        continue;
+      }
       const aiMeal = aiDay?.meals?.find((m) => m.slot === slot.slot);
       let items: PlanItem[] = [];
       let recipeId: string | null = null;
@@ -269,11 +299,17 @@ export async function generateWithAi(input: {
         items: scaled.items,
       });
     }
-    // Equilibrio de macronutrientes del día + topes de ración + redondeo
-    const dayMeals = meals.filter((m) => m.day_index === d);
+    // Equilibrio de macronutrientes del día + topes de ración + redondeo.
+    // Las comidas fijas no se tocan: se descuenta su aporte de los objetivos.
+    const dayMeals = meals.filter((m) => m.day_index === d && !m.fixed);
+    const fixedTotals = totalsFor(meals.filter((m) => m.day_index === d && m.fixed).flatMap((m) => m.items));
     const balanced = balanceDayMacros(
       dayMeals.map((m) => m.items),
-      { proteinG: req.proteinG, carbsG: req.carbsG, fatG: req.fatG },
+      {
+        proteinG: Math.max(0, req.proteinG - fixedTotals.protein_g),
+        carbsG: Math.max(0, req.carbsG - fixedTotals.carbs_g),
+        fatG: Math.max(0, req.fatG - fixedTotals.fat_g),
+      },
     );
     dayMeals.forEach((m, idx) => {
       // Ajuste suave del reparto por comida (±15 %) sin deshacer el equilibrio diario.
@@ -282,7 +318,7 @@ export async function generateWithAi(input: {
       const f = kcal > 0 ? Math.min(1.15, Math.max(0.85, m.target_kcal / kcal)) : 1;
       m.items = capPortions(items.map((i) => ({ ...i, grams: i.grams * f }))).map((i) => ({ ...i, grams: roundGrams(i.grams) }));
     });
-    const dayItems = dayMeals.flatMap((m) => m.items);
+    const dayItems = meals.filter((m) => m.day_index === d).flatMap((m) => m.items);
     const t = totalsFor(dayItems);
     const kcalDev = deviationPct(t.kcal, req.targetKcal);
     const protDev = deviationPct(t.protein_g, req.proteinG);
@@ -307,11 +343,22 @@ export async function generateWithAi(input: {
 }
 
 /** Plan vacío con la estructura de comidas (sin IA). */
-export function emptyPlan(req: RequirementsResult, params: GenerationParams): GeneratedMeal[] {
-  const skeleton = skeletonFor(req, params);
-  return Array.from({ length: params.days }, (_, d) =>
-    skeleton.map((s) => ({ day_index: d, slot: s.slot, meal_time: s.time, title: s.label, recipe_id: null, target_kcal: s.kcal, items: [] })),
+export function emptyPlan(
+  req: RequirementsResult,
+  params: GenerationParams,
+  fixedMeals: ResolvedFixedMeal[] = [],
+  constraints: PatientConstraints = { excludedAllergens: [], diet: "omnivora", aversions: [] },
+): { meals: GeneratedMeal[]; warnings: string[] } {
+  const { skeleton, fixed, warnings } = applyFixedMeals(skeletonFor(req, params), fixedMeals, constraints, req.targetKcal);
+  const meals = Array.from({ length: params.days }, (_, d) =>
+    skeleton.map((s): GeneratedMeal => {
+      const f = fixed.get(s.slot);
+      if (!f) return { day_index: d, slot: s.slot, meal_time: s.time, title: s.label, recipe_id: null, target_kcal: s.kcal, items: [] };
+      const items = f.items.map((i) => ({ ...i }));
+      return { day_index: d, slot: s.slot, meal_time: s.time, title: f.title, recipe_id: null, target_kcal: s.kcal, items: f.exact ? items : scaleMealToTarget(items, s.kcal).items, fixed: true };
+    }),
   ).flat();
+  return { meals, warnings };
 }
 
 export { calculateRequirements };

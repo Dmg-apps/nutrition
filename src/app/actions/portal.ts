@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { fixedMealRequestSchema, MEAL_SLOTS } from "@/lib/diet/fixed-meals";
 import { requirePatient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS } from "@/lib/patients/constants";
@@ -61,6 +62,7 @@ const prefsSchema = z.object({
   likes: z.array(z.string().max(60)).max(60),
   dislikes: z.array(z.string().max(60)).max(60),
   notes: optionalText(2000),
+  fixed_meals: z.array(fixedMealRequestSchema).max(6),
 });
 
 export async function savePreferences(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -72,6 +74,10 @@ export async function savePreferences(_prev: ActionState, formData: FormData): P
     likes: listFrom(formData.get("likes")),
     dislikes: listFrom(formData.get("dislikes")),
     notes: formData.get("notes"),
+    fixed_meals: MEAL_SLOTS.flatMap((slot) => {
+      const description = String(formData.get(`fixed_${slot}`) ?? "").trim();
+      return description ? [{ slot, description }] : [];
+    }),
   });
   if (!parsed.success) return { ok: false, message: "Revisa los campos.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const supabase = await createClient();

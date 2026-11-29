@@ -475,19 +475,24 @@ function MealCard({
                     {readOnly ? (
                       <span className="tabular">{formatNumber(g)} g</span>
                     ) : (
-                      <Input
-                        value={i.grams}
-                        inputMode="decimal"
-                        onChange={(e) => onItem(i.key, { grams: e.target.value })}
-                        className="tabular h-7"
-                        aria-label={`Gramos de ${i.food.name}`}
-                        aria-invalid={g <= 0}
-                      />
+                      <div className="relative">
+                        <Input
+                          value={i.grams}
+                          inputMode="decimal"
+                          onChange={(e) => onItem(i.key, { grams: e.target.value })}
+                          className="tabular h-7 pr-6"
+                          aria-label={`Gramos de ${i.food.name}`}
+                          aria-invalid={g <= 0}
+                        />
+                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">g</span>
+                      </div>
                     )}
                   </td>
-                  <td className="tabular w-16 px-2 py-1.5 text-right">{Math.round(Number(i.food.kcal) * f)}</td>
-                  <td className="tabular hidden w-32 whitespace-nowrap px-2 py-1.5 text-right text-xs text-ink-muted sm:table-cell">
-                    P {formatNumber(Number(i.food.protein_g) * f)} · H {formatNumber(Number(i.food.carbs_g) * f)} · G {formatNumber(Number(i.food.fat_g) * f)}
+                  <td className="tabular w-20 whitespace-nowrap px-2 py-1.5 text-right">
+                    {Math.round(Number(i.food.kcal) * f)} <span className="text-xs text-ink-muted">kcal</span>
+                  </td>
+                  <td className="tabular hidden w-44 whitespace-nowrap px-2 py-1.5 text-right text-xs text-ink-muted sm:table-cell">
+                    P {formatNumber(Number(i.food.protein_g) * f)} g · H {formatNumber(Number(i.food.carbs_g) * f)} g · G {formatNumber(Number(i.food.fat_g) * f)} g
                   </td>
                   <td className="w-10 pr-3 text-right">
                     {!readOnly && (

@@ -17,6 +17,7 @@ import type { FemaleHealth } from "@/lib/patients/schema";
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrorsFrom, optionalNumber, type ActionState } from "@/lib/validation";
 import type { Json } from "@/lib/supabase/database.types";
+import { parseFixedMeals, type ResolvedFixedMeal } from "@/lib/diet/fixed-meals";
 
 const uuid = z.uuid();
 
@@ -109,6 +110,24 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
     declared: prefs ? { allergies: prefs.allergies, intolerances: prefs.intolerances, dislikes: prefs.dislikes } : null,
   });
 
+  // Comidas fijas de la ficha, con la composición actual de cada alimento.
+  const fixedRaw = parseFixedMeals(patient.fixed_meals);
+  let fixedMeals: ResolvedFixedMeal[] = [];
+  if (fixedRaw.length) {
+    const ids = [...new Set(fixedRaw.flatMap((m) => m.items.map((i) => i.food_id)))];
+    const { data: fixedFoods } = await supabase.from("foods").select(FOOD_COMPOSITION_COLUMNS).in("id", ids);
+    const byId = new Map(((fixedFoods ?? []) as unknown as PlanFood[]).map((f) => [f.id, f]));
+    fixedMeals = fixedRaw.map((m) => ({
+      slot: m.slot,
+      title: m.title,
+      exact: m.exact,
+      items: m.items.flatMap((i) => {
+        const food = byId.get(i.food_id);
+        return food ? [{ food, grams: i.grams }] : [];
+      }),
+    }));
+  }
+
   let meals: GeneratedMeal[];
   let recommendations: Json = {};
   let warnings: string[] = [];
@@ -152,6 +171,7 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
         foods: (foodRows ?? []) as unknown as PlanFood[],
         recipes,
         constraints,
+        fixedMeals,
       });
       meals = result.meals;
       recommendations = result.recommendations as unknown as Json;
@@ -163,7 +183,9 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
       return { ok: false, message: e instanceof Error ? e.message : "No se pudo generar el plan." };
     }
   } else {
-    meals = emptyPlan(requirements, params);
+    const empty = emptyPlan(requirements, params, fixedMeals, constraints);
+    meals = empty.meals;
+    warnings = empty.warnings;
   }
 
   if (fasting) {

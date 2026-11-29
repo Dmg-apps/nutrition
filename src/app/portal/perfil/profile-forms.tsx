@@ -11,6 +11,10 @@ import { CheckboxPill, Field, Input, Textarea } from "@/components/ui/form";
 import { useFormAction } from "@/hooks/use-form-action";
 import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS } from "@/lib/patients/constants";
 import type { ActionState } from "@/lib/validation";
+import { MEAL_LABEL } from "@/lib/nutrition/schedule";
+import type { FixedMealRequest } from "@/lib/diet/fixed-meals";
+
+const REQUEST_SLOTS = ["desayuno", "media_manana", "comida", "merienda", "cena"] as const;
 
 function useToast(state: ActionState) {
   useEffect(() => {
@@ -48,7 +52,7 @@ export function ContactForm({ fullName, email, phone }: { fullName: string; emai
 export function PreferencesForm({
   initial,
 }: {
-  initial: { allergies: string[]; intolerances: string[]; allergies_other: string | null; likes: string[]; dislikes: string[]; notes: string | null } | null;
+  initial: { allergies: string[]; intolerances: string[]; allergies_other: string | null; likes: string[]; dislikes: string[]; notes: string | null; fixed_meals: FixedMealRequest[] } | null;
 }) {
   const [state, onSubmit, pending] = useFormAction(savePreferences);
   useToast(state);
@@ -81,6 +85,25 @@ export function PreferencesForm({
           <Textarea id="pf_dislikes" name="dislikes" defaultValue={initial?.dislikes.join(", ") ?? ""} className="min-h-20" placeholder="p. ej. coliflor, hígado" />
         </Field>
       </div>
+      <fieldset className="grid gap-3">
+        <legend className="mb-1 text-xs font-medium text-ink-soft">
+          ¿Hay alguna comida que quieras hacer siempre?
+          <span className="block font-normal text-ink-faint">Opcional. Por ejemplo, si siempre desayunas café con leche y tostadas, tu nutricionista lo incluirá así en tus menús.</span>
+        </legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {REQUEST_SLOTS.map((slot) => (
+            <Field key={slot} label={MEAL_LABEL[slot]} htmlFor={`pf_fixed_${slot}`}>
+              <Input
+                id={`pf_fixed_${slot}`}
+                name={`fixed_${slot}`}
+                maxLength={300}
+                defaultValue={initial?.fixed_meals.find((m) => m.slot === slot)?.description ?? ""}
+                placeholder={slot === "desayuno" ? "p. ej. café con leche y tostadas con tomate" : ""}
+              />
+            </Field>
+          ))}
+        </div>
+      </fieldset>
       <Field label="Comentario para tu nutricionista (opcional)" htmlFor="pf_notes" hint="Por ejemplo, por qué algo de tu ficha no es correcto.">
         <Textarea id="pf_notes" name="notes" defaultValue={initial?.notes ?? ""} className="min-h-16" />
       </Field>

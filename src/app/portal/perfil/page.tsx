@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { ALLERGEN_OPTIONS, DIET_OPTIONS, INTOLERANCE_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { ConsentsPanel, ContactForm, PreferencesForm } from "./profile-forms";
 import { CONSENT_TYPES } from "@/lib/patients/constants";
+import { describeFixedMeal, parseFixedMealRequests, parseFixedMeals, sortBySlot } from "@/lib/diet/fixed-meals";
+import { MEAL_LABEL } from "@/lib/nutrition/schedule";
 
 export const metadata: Metadata = { title: "Mi perfil" };
 
@@ -14,16 +16,17 @@ export default async function PortalProfilePage() {
   const supabase = await createClient();
   const { data: me } = await supabase
     .from("patients")
-    .select("id, email, phone, diet_type, diet_type_other, allergies, intolerances, allergies_other, aversions")
+    .select("id, email, phone, diet_type, diet_type_other, allergies, intolerances, allergies_other, aversions, fixed_meals")
     .maybeSingle();
   const [{ data: prefs }, { data: consents }] = await Promise.all([
-    supabase.from("patient_preferences").select("allergies, intolerances, allergies_other, likes, dislikes, notes, updated_at, reviewed_at").maybeSingle(),
+    supabase.from("patient_preferences").select("allergies, intolerances, allergies_other, likes, dislikes, notes, fixed_meals, updated_at, reviewed_at").maybeSingle(),
     supabase.from("consents").select("consent_type, granted, recorded_at").order("recorded_at", { ascending: false }),
   ]);
   const consentStates = CONSENT_TYPES.map((t) => {
     const latest = consents?.find((c) => c.consent_type === t.value);
     return { type: t.value, label: t.label, description: t.description, granted: latest ? latest.granted : null, recordedAt: latest?.recorded_at ?? null };
   });
+  const fixedMeals = sortBySlot(parseFixedMeals(me?.fixed_meals));
   const pendingRequest = !!prefs && (!prefs.reviewed_at || prefs.reviewed_at < prefs.updated_at);
 
   return (
@@ -70,6 +73,22 @@ export default async function PortalProfilePage() {
               <dt className="text-xs text-ink-muted">Alimentos que no comes</dt>
               <dd className="mt-0.5">{me?.aversions.length ? me.aversions.join(", ") : <span className="text-ink-faint">Ninguno registrado</span>}</dd>
             </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-ink-muted">Comidas fijas</dt>
+              <dd className="mt-0.5">
+                {fixedMeals.length ? (
+                  <ul className="grid gap-0.5">
+                    {fixedMeals.map((m) => (
+                      <li key={m.slot}>
+                        <span className="text-ink-muted">{MEAL_LABEL[m.slot]}:</span> {describeFixedMeal(m)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-ink-faint">Ninguna registrada</span>
+                )}
+              </dd>
+            </div>
           </dl>
         </CardContent>
       </Card>
@@ -85,7 +104,7 @@ export default async function PortalProfilePage() {
           <PreferencesForm
             initial={
               pendingRequest && prefs
-                ? prefs
+                ? { ...prefs, fixed_meals: parseFixedMealRequests(prefs.fixed_meals) }
                 : {
                     allergies: me?.allergies ?? [],
                     intolerances: me?.intolerances ?? [],
@@ -93,6 +112,7 @@ export default async function PortalProfilePage() {
                     dislikes: me?.aversions ?? [],
                     likes: prefs?.likes ?? [],
                     notes: null,
+                    fixed_meals: fixedMeals.map((m) => ({ slot: m.slot, description: m.title })),
                   }
             }
           />
