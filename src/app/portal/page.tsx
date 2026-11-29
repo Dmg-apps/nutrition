@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/misc";
 import { requirePatient } from "@/lib/auth";
 import { GOAL_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatNumber, isoDaysAgo } from "@/lib/utils";
+import { formatDate, formatNumber, isoDaysAgo, capitalizeFirst } from "@/lib/utils";
 import { OwnMeasurementForm } from "./own-measurement-form";
 
 export const metadata: Metadata = { title: "Mi portal" };
@@ -85,8 +85,8 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
             <ul className="grid gap-2">
               {nextAppts.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium capitalize">
-                    {new Date(a.starts_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                  <span className="font-medium">
+                    {capitalizeFirst(new Date(a.starts_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}
                   </span>
                   <span className="text-xs text-ink-muted">
                     {a.mode === "online" ? "Online" : a.mode === "telefono" ? "Por teléfono" : "Presencial"} · {a.duration_min} min

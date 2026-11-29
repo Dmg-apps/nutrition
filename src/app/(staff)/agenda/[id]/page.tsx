@@ -1,4 +1,5 @@
 import { ArrowUpRight, BellRing } from "lucide-react";
+import { capitalizeFirst } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,9 +53,9 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
       <PageHeader
         title={`${labelOf(KIND_OPTIONS, a.kind)} · ${patient ? `${patient.first_name} ${patient.last_name}` : ""}`}
         description={
-          <span className="capitalize">
-            {formatLongDate(a.starts_at, tz)} · {local.time} · {a.duration_min} min{" "}
-            <Badge tone={a.status === "confirmada" ? "sage" : a.status === "pendiente" ? "warning" : "neutral"} className="ml-1 normal-case">
+          <span>
+            {capitalizeFirst(formatLongDate(a.starts_at, tz))} · {local.time} · {a.duration_min} min{" "}
+            <Badge tone={a.status === "confirmada" ? "sage" : a.status === "pendiente" ? "warning" : "neutral"} className="ml-1">
               {labelOf(STATUS_OPTIONS, a.status)}
             </Badge>
           </span>

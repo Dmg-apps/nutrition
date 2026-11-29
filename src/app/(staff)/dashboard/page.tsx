@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState, PageHeader, StatStrip } from "@/components/ui/misc";
 import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, initials } from "@/lib/utils";
+import { formatDate, initials, capitalizeFirst } from "@/lib/utils";
 import { STATUS_OPTIONS } from "@/lib/agenda/constants";
 import { addDays, DEFAULT_TZ, formatLongDate, todayIn, zonedParts, zonedToUtc } from "@/lib/agenda/time";
 import { labelOf } from "@/lib/patients/constants";
@@ -135,7 +135,7 @@ export default async function DashboardPage() {
     <>
       <PageHeader
         title={`${greeting}, ${firstName}`}
-        description={new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(now)}
+        description={capitalizeFirst(new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(now))}
         actions={
           <>
             <Button variant="outline" asChild>

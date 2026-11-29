@@ -36,3 +36,11 @@ export function initials(first: string, last?: string | null): string {
 export function isoDaysAgo(days: number | null): string | null {
   return days ? new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10) : null;
 }
+
+/**
+ * Pone en mayúscula solo la primera letra ("domingo, 29 de noviembre" → "Domingo, 29 de noviembre").
+ * No usar la clase CSS `capitalize`: pondría en mayúscula cada palabra ("De Noviembre").
+ */
+export function capitalizeFirst(text: string): string {
+  return text.charAt(0).toLocaleUpperCase("es-ES") + text.slice(1);
+}

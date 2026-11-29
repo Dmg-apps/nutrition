@@ -19,7 +19,7 @@ import {
 } from "@/lib/agenda/time";
 import { labelOf } from "@/lib/patients/constants";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
+import { cn, capitalizeFirst } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -97,7 +97,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       )}
       <PageHeader
         title="Agenda"
-        description={<span className="capitalize">{title}</span>}
+        description={capitalizeFirst(title)}
         actions={
           <Button asChild>
             <Link href={`/agenda/nueva?fecha=${view === "mes" ? today : anchor}`}>
