@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/*
+ * Sistema de diseño NutriLife
+ * Verde salvia + verde bosque + crema + neutros cálidos.
+ * Contrastes de texto verificados ≥ 4.5:1 sobre fondo crema/blanco.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-sage-50: #f4f7f4;
+  --color-sage-100: #e6ede6;
+  --color-sage-200: #cddbcd;
+  --color-sage-300: #adc3ad;
+  --color-sage-400: #8fa98f;
+  --color-sage-500: #6f8d70;
+  --color-sage-600: #567257;
+  --color-sage-700: #455b46;
+  --color-sage-800: #2f4a3a;
+  --color-sage-900: #1f3327;
+
+  --color-cream: #faf8f3;
+  --color-sand-100: #f2efe8;
+  --color-sand-200: #e5e1d8;
+  --color-sand-300: #d3cec2;
+
+  --color-ink: #1f2a22;
+  --color-ink-soft: #4b544d;
+  --color-ink-muted: #6b7268;
+
+  --color-danger-50: #fbefec;
+  --color-danger-600: #a8412c;
+  --color-warning-50: #fbf4e6;
+  --color-warning-700: #8a5f12;
+  --color-info-50: #edf2f7;
+  --color-info-700: #3b5b78;
+
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 2px rgb(31 42 34 / 0.04), 0 1px 3px rgb(31 42 34 / 0.06);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-cream text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-sage-600;
+  }
+  input,
+  select,
+  textarea {
+    /* Evita el zoom automático de iOS al enfocar campos */
+    font-size: max(16px, 1em);
+  }
+  @media (min-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: 0.875rem;
+    }
+  }
+}

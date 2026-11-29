@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nutrilife",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  // Variables públicas (no secretas). La clave secreta se añade con:
+  //   npx wrangler secret put SUPABASE_SECRET_KEY
+  "vars": {
+    "NEXT_PUBLIC_SUPABASE_URL": "https://keplaqiyobdfcyxyvpoa.supabase.co",
+    "NEXT_PUBLIC_SITE_URL": "https://nutrilife.CAMBIAR.workers.dev"
+  }
+}

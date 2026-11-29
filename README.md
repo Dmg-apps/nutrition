@@ -1,0 +1,76 @@
+# NutriLife
+
+Plataforma SaaS para la gestión de consultas de nutrición, con la inteligencia artificial como apoyo y el criterio profesional siempre al mando.
+
+> Estado: **beta en desarrollo**. Ver [Estado de los módulos](#estado-de-los-módulos).
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Frontend + servidor | Next.js 16 (App Router, Server Actions), React 19, TypeScript estricto |
+| Estilos | Tailwind CSS 4 + componentes propios (Radix UI para accesibilidad) |
+| Base de datos y auth | Supabase (PostgreSQL 17, región UE `eu-west-1`), Row Level Security |
+| Validación | Zod (servidor y formularios) |
+| Gráficos | Recharts |
+| Despliegue | Cloudflare Workers mediante OpenNext |
+| Tests | Vitest (lógica), pgTAP (RLS), Playwright (punta a punta) |
+
+## Principios de seguridad (RGPD, datos de salud)
+
+- **Aislamiento por consulta con RLS**: cada fila clínica pertenece a una `clinic`. Ni un fallo en el código de la app permite leer otra consulta (24 tests pgTAP en `supabase/tests`).
+- **El servidor fija la propiedad** (`clinic_id`, `created_by`) mediante triggers; nunca se confía en el cliente.
+- **Dos roles**: `nutritionist` (gestiona su consulta) y `patient` (portal: solo ve sus datos, nunca las notas internas).
+- **Auditoría** de altas, cambios y bajas **sin copiar datos clínicos** (solo tabla, registro y nombres de campo).
+- **Consentimientos** versionados y **derecho de supresión** (borrado definitivo en cascada).
+- Registro público desactivado; pacientes solo por invitación. Contraseñas ≥ 10 caracteres con mayúscula, minúscula y número.
+- Sin caché de servidor para páginas con datos de salud; cabeceras de seguridad (HSTS, X-Frame-Options, etc.).
+- La clave secreta de Supabase solo se usa en el servidor, para operaciones acotadas (invitar/vincular pacientes).
+- **La IA no calcula cifras nutricionales**: las calcula un motor determinista con fórmulas publicadas y tests (`src/lib/nutrition`).
+
+## Desarrollo local
+
+Requisitos: Node 22, Docker.
+
+```bash
+npm install
+cp .env.example .env.local   # y rellena las claves con `npx supabase status`
+npm run db:start        # Supabase local (aplica las migraciones)
+npm run seed:demo       # datos 100 % ficticios
+npm run dev             # http://localhost:3000
+```
+
+Cuentas de demostración (solo local): `demo@nutrilife.local` y `paciente@nutrilife.local`, contraseña `Demo-Nutri2026`.
+
+### Comprobaciones
+
+```bash
+npm run lint && npm run typecheck
+npm test                # motor nutricional y validación de fichas
+npm run test:db         # aislamiento RLS (pgTAP)
+npm run build && npm start   # y en otra terminal:
+npm run test:e2e        # prueba de humo con navegador real
+```
+
+## Producción
+
+- **Supabase**: proyecto `NutriLife` (UE). Las migraciones de `supabase/migrations` ya están aplicadas.
+- **Cloudflare**: `npx wrangler login`, `npx wrangler secret put SUPABASE_SECRET_KEY` y `npm run deploy` desde una copia **sin `.env.local`** (si existe, sus valores locales tienen prioridad sobre `.env.production`).
+- **Copias de seguridad**: `.github/workflows/backup.yml` (diaria, cifrada con `age`, también evita la pausa por inactividad). Requiere los secretos indicados en el propio archivo.
+
+## Estado de los módulos
+
+| Módulo | Estado |
+|---|---|
+| Autenticación, roles, portal del paciente | ✅ |
+| Pacientes y ficha clínica dinámica (sexo/edad, ayuno, alergias UE, objetivos) | ✅ |
+| Notas de consulta, consentimientos, auditoría | ✅ |
+| Antropometría, histórico y gráficos | ✅ |
+| Motor de requerimientos (Mifflin, Harris-Benedict, Katch-McArdle, embarazo, lactancia, deportistas) | ✅ |
+| Dashboard (pacientes, seguimiento, actividad) | ✅ parcial (citas e ingresos con sus módulos) |
+| Recetario + base de alimentos | ⏳ |
+| Generador de dietas con IA | ⏳ |
+| Analíticas con IA | ⏳ (requiere IA de pago con región UE para pacientes reales) |
+| Agenda y recordatorios | ⏳ (requiere SMTP, p. ej. Resend) |
+| Facturación Verifactu y cobros | ⏳ |
+| Informes PDF | ⏳ |

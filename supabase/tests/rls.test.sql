@@ -1,0 +1,132 @@
+-- Tests de aislamiento (RLS) con pgTAP.
+-- Ejecutar: npm run test:db   (requiere Supabase local en marcha)
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path = public, extensions;
+
+select plan(24);
+
+-- ---------------------------------------------------------------------------
+-- Datos: dos consultas, dos profesionales, dos pacientes con portal.
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email, aud, role) values
+  ('00000000-0000-0000-0000-0000000000a1', 'nutri-a@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', 'nutri-b@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a2', 'paciente-a@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', 'paciente-a2@test.local', 'authenticated', 'authenticated');
+
+insert into public.clinics (id, name) values
+  ('10000000-0000-0000-0000-00000000000a', 'Consulta A'),
+  ('10000000-0000-0000-0000-00000000000b', 'Consulta B');
+
+insert into public.profiles (id, clinic_id, role, full_name) values
+  ('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000a', 'nutritionist', 'Nutri A'),
+  ('00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-00000000000b', 'nutritionist', 'Nutri B'),
+  ('00000000-0000-0000-0000-0000000000a2', '10000000-0000-0000-0000-00000000000a', 'patient', 'Paciente A'),
+  ('00000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-00000000000a', 'patient', 'Paciente A2');
+
+insert into public.patients (id, clinic_id, user_id, first_name, last_name, birth_date, sex) values
+  ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-00000000000a',
+   '00000000-0000-0000-0000-0000000000a2', 'Lucía', 'Prueba', '1990-01-01', 'female'),
+  ('20000000-0000-0000-0000-0000000000a2', '10000000-0000-0000-0000-00000000000a',
+   '00000000-0000-0000-0000-0000000000a3', 'Marcos', 'Prueba', '1985-01-01', 'male'),
+  ('20000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-00000000000b',
+   null, 'Ana', 'OtraConsulta', '1980-01-01', 'female');
+
+insert into public.consultation_notes (patient_id, content) values
+  ('20000000-0000-0000-0000-0000000000a1', 'Nota interna confidencial');
+insert into public.measurements (patient_id, weight_kg, height_cm) values
+  ('20000000-0000-0000-0000-0000000000a1', 60, 165),
+  ('20000000-0000-0000-0000-0000000000a2', 82, 178);
+
+-- Helper para suplantar usuarios
+create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Anónimo
+-- ---------------------------------------------------------------------------
+set local role anon;
+select throws_ok($$ select count(*) from public.patients $$, '42501', null, 'anon no puede leer pacientes');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Profesional A
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select is((select count(*)::int from public.patients), 2, 'Nutri A ve solo sus 2 pacientes');
+select is((select count(*)::int from public.patients where clinic_id = '10000000-0000-0000-0000-00000000000b'), 0,
+  'Nutri A no ve pacientes de B');
+select is((select count(*)::int from public.consultation_notes), 1, 'Nutri A ve sus notas');
+select is((select count(*)::int from public.clinics), 1, 'Nutri A ve solo su consulta');
+
+-- clinic_id lo fija el servidor aunque el cliente intente otro
+insert into public.patients (first_name, last_name, birth_date, sex, clinic_id)
+values ('Intruso', 'Test', '1999-01-01', 'male', '10000000-0000-0000-0000-00000000000b');
+select is((select clinic_id from public.patients where first_name = 'Intruso'),
+  '10000000-0000-0000-0000-00000000000a'::uuid, 'clinic_id forzado a la consulta del profesional');
+
+select throws_ok($$ update public.patients set clinic_id = '10000000-0000-0000-0000-00000000000b'
+  where id = '20000000-0000-0000-0000-0000000000a1' $$, 'P0001', null, 'clinic_id inmutable');
+
+select throws_ok($$ update public.patients set user_id = '00000000-0000-0000-0000-0000000000a1'
+  where id = '20000000-0000-0000-0000-0000000000a1' $$, 'P0001', null,
+  'el profesional no puede reasignar la cuenta del portal desde el cliente');
+
+-- No puede insertar mediciones para pacientes de otra consulta
+select throws_ok($$ insert into public.measurements (patient_id, weight_kg)
+  values ('20000000-0000-0000-0000-0000000000b1', 70) $$, '42501', null,
+  'Nutri A no puede medir a pacientes de B');
+
+-- Auditoría generada y no modificable
+select ok((select count(*) from public.audit_log where table_name = 'patients') > 0, 'auditoría registrada');
+select throws_ok($$ delete from public.audit_log $$, '42501', null, 'auditoría no borrable');
+
+select results_eq($$ select bmi from public.measurements where patient_id = '20000000-0000-0000-0000-0000000000a1' $$,
+  $$ values (22.0::numeric(4,1)) $$, 'IMC calculado en BD');
+
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Profesional B
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select is((select count(*)::int from public.patients), 1, 'Nutri B ve solo su paciente');
+select is((select count(*)::int from public.consultation_notes), 0, 'Nutri B no ve notas de A');
+select is((select count(*)::int from public.audit_log where clinic_id <> '10000000-0000-0000-0000-00000000000b'), 0,
+  'Nutri B no ve auditoría de A');
+update public.patients set first_name = 'Hackeado' where id = '20000000-0000-0000-0000-0000000000a1';
+reset role;
+select is((select first_name from public.patients where id = '20000000-0000-0000-0000-0000000000a1'),
+  'Lucía', 'Nutri B no puede modificar pacientes de A');
+
+-- ---------------------------------------------------------------------------
+-- Paciente A (portal)
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.patients), 1, 'el paciente solo ve su ficha');
+select is((select count(*)::int from public.measurements), 1, 'el paciente solo ve sus mediciones');
+select is((select count(*)::int from public.consultation_notes), 0, 'el paciente NO ve notas internas');
+select is((select count(*)::int from public.profiles), 1, 'el paciente solo ve su perfil');
+
+insert into public.measurements (patient_id, weight_kg, source)
+values ('20000000-0000-0000-0000-0000000000a1', 59.5, 'nutritionist');
+select is((select source::text from public.measurements where weight_kg = 59.5), 'patient',
+  'las mediciones del paciente se marcan siempre como suyas');
+
+select throws_ok($$ insert into public.measurements (patient_id, weight_kg)
+  values ('20000000-0000-0000-0000-0000000000a2', 70) $$, '42501', null,
+  'el paciente no puede registrar datos de otro paciente');
+
+update public.patients set first_name = 'Cambiado' where id = '20000000-0000-0000-0000-0000000000a1';
+select throws_ok($$ insert into public.patients (first_name, last_name, birth_date, sex)
+  values ('X', 'Y', '2000-01-01', 'male') $$, '42501', null, 'el paciente no puede crear pacientes');
+reset role;
+select is((select first_name from public.patients where id = '20000000-0000-0000-0000-0000000000a1'),
+  'Lucía', 'el paciente no puede editar su ficha clínica');
+
+select * from finish();
+rollback;
