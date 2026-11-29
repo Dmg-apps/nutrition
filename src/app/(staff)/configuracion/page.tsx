@@ -45,7 +45,8 @@ export default async function SettingsPage() {
             <ul className="grid gap-3 text-sm">
               <Integration name="Base de datos y autenticación (Supabase, UE)" status="Conectado" ok />
               <Integration name="IA para analíticas y dietas" status="Pendiente: requiere API de pago con región UE para pacientes reales" />
-              <Integration name="Correo de invitaciones y recordatorios (SMTP)" status="Pendiente: configurar Resend u otro SMTP en Supabase" />
+              <Integration name="Base de alimentos (USDA SR28)" status="Conectado · 177 alimentos" ok />
+              <Integration name="Correo de invitaciones (Gmail SMTP)" status="Conectado" ok />
               <Integration name="Pagos online (Stripe)" status="Pendiente (fase 9)" />
               <Integration name="Facturación Verifactu" status="Pendiente (fase 9)" />
             </ul>
