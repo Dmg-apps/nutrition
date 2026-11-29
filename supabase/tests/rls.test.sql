@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(24);
+select plan(32);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -127,6 +127,37 @@ select throws_ok($$ insert into public.patients (first_name, last_name, birth_da
 reset role;
 select is((select first_name from public.patients where id = '20000000-0000-0000-0000-0000000000a1'),
   'Lucía', 'el paciente no puede editar su ficha clínica');
+
+
+-- ---------------------------------------------------------------------------
+-- Recetario y alimentos
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+insert into public.foods (id, name, category, kcal, protein_g, carbs_g, fat_g, clinic_id, source)
+values ('30000000-0000-0000-0000-0000000000a1', 'Alimento privado A', 'otros', 100, 10, 10, 2, '10000000-0000-0000-0000-00000000000b', 'usda_sr28');
+select is((select clinic_id from public.foods where name = 'Alimento privado A'),
+  '10000000-0000-0000-0000-00000000000a'::uuid, 'alimento propio forzado a la consulta del profesional');
+select is((select source from public.foods where name = 'Alimento privado A'), 'propio', 'un alimento creado nunca se marca como oficial');
+insert into public.recipes (name) values ('Receta privada A');
+insert into public.recipe_ingredients (recipe_id, food_id, grams)
+select r.id, f.id, 120 from public.recipes r, public.foods f where r.name = 'Receta privada A' and f.name = 'Alimento privado A';
+update public.foods set kcal = 123.4 where clinic_id is null and source_code = '04053';
+reset role;
+select is((select kcal from public.foods where clinic_id is null and source_code = '04053'), 884.0::numeric(6,1), 'el catálogo base no se puede modificar');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select is((select count(*)::int from public.foods where name = 'Alimento privado A'), 0, 'Nutri B no ve alimentos propios de A');
+select is((select count(*)::int from public.recipes), 0, 'Nutri B no ve recetas de A');
+insert into public.recipes (name) values ('Receta B');
+select throws_ok($$ insert into public.recipe_ingredients (recipe_id, food_id, grams)
+  select id, '30000000-0000-0000-0000-0000000000a1', 50 from public.recipes where name = 'Receta B' $$,
+  'P0001', 'El alimento no pertenece a esta consulta', 'Nutri B no puede usar alimentos privados de A aunque conozca su id');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.recipes), 0, 'el paciente no ve el recetario');
+select is((select count(*)::int from public.foods), 0, 'el paciente no ve la base de alimentos');
+reset role;
 
 select * from finish();
 rollback;

@@ -155,6 +155,53 @@ for (const s of seeds) {
   }
 }
 
+// Recetas de ejemplo (ingredientes del catálogo base USDA SR28)
+async function foodId(name: string) {
+  const { data } = await admin.from("foods").select("id").is("clinic_id", null).eq("name", name).single();
+  if (!data) throw new Error(`Falta el alimento base «${name}»`);
+  return data.id;
+}
+const recipes: Array<{ name: string; meal_types: string[]; servings: number; prep_minutes: number; instructions: string; tags: string[]; items: Array<[string, number, string?]> }> = [
+  {
+    name: "Gachas de avena con frutos rojos",
+    meal_types: ["desayuno"],
+    servings: 1,
+    prep_minutes: 10,
+    instructions: "Calienta la leche con la avena a fuego medio 5 minutos.\nSirve con los arándanos y la canela por encima.",
+    tags: ["Rápida"],
+    items: [["Copos de avena", 50], ["Leche semidesnatada", 200], ["Arándanos", 80], ["Canela", 1, "una pizca"]],
+  },
+  {
+    name: "Bowl de lentejas con verduras asadas",
+    meal_types: ["comida", "cena"],
+    servings: 2,
+    prep_minutes: 35,
+    instructions: "Asa el pimiento, el calabacín y la cebolla a 200 °C durante 25 minutos.\nMezcla con las lentejas cocidas y aliña con aceite de oliva y comino.",
+    tags: ["Batch cooking", "Apta para llevar"],
+    items: [["Lentejas (cocidas)", 300], ["Pimiento rojo", 150], ["Calabacín", 200], ["Cebolla", 80], ["Aceite de oliva", 15, "1 cucharada"], ["Comino", 2]],
+  },
+  {
+    name: "Salmón al horno con patata y brócoli",
+    meal_types: ["comida", "cena"],
+    servings: 1,
+    prep_minutes: 30,
+    instructions: "Hornea la patata en rodajas 15 minutos a 200 °C.\nAñade el salmón y el brócoli y hornea 12 minutos más.",
+    tags: [],
+    items: [["Salmón (crudo)", 150], ["Patata (cruda)", 200], ["Brócoli", 150], ["Aceite de oliva", 10]],
+  },
+];
+for (const r of recipes) {
+  const ingredients = [];
+  for (const [n, grams, note] of r.items) ingredients.push({ food_id: await foodId(n), grams, note: note ?? "" });
+  const { data: rec, error } = await admin
+    .from("recipes")
+    .insert({ clinic_id: clinic.id, name: r.name, meal_types: r.meal_types, servings: r.servings, prep_minutes: r.prep_minutes, instructions: r.instructions, tags: r.tags })
+    .select("id")
+    .single();
+  if (error || !rec) throw error;
+  await admin.from("recipe_ingredients").insert(ingredients.map((i, idx) => ({ ...i, recipe_id: rec.id, clinic_id: clinic.id, position: idx })));
+}
+
 // Paciente con acceso al portal
 const patientUserId = await ensureUser(PATIENT_EMAIL);
 await admin.from("profiles").insert({ id: patientUserId, clinic_id: clinic.id, role: "patient", full_name: "Lucía Martín Ficticia" });

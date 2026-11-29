@@ -46,7 +46,7 @@ Cuentas de demostración (solo local): `demo@nutrilife.local` y `paciente@nutril
 
 ```bash
 npm run lint && npm run typecheck
-npm test                # motor nutricional y validación de fichas
+npm test                # motor nutricional, recetas y validación de fichas
 npm run test:db         # aislamiento RLS (pgTAP)
 npm run build && npm start   # y en otra terminal:
 npm run test:e2e        # prueba de humo con navegador real
@@ -68,9 +68,17 @@ npm run test:e2e        # prueba de humo con navegador real
 | Antropometría, histórico y gráficos | ✅ |
 | Motor de requerimientos (Mifflin, Harris-Benedict, Katch-McArdle, embarazo, lactancia, deportistas) | ✅ |
 | Dashboard (pacientes, seguimiento, actividad) | ✅ parcial (citas e ingresos con sus módulos) |
-| Recetario + base de alimentos | ⏳ |
+| Recetario + base de alimentos (USDA SR28, 177 alimentos en español + alimentos propios, fotos privadas) | ✅ |
 | Generador de dietas con IA | ⏳ |
 | Analíticas con IA | ⏳ (requiere IA de pago con región UE para pacientes reales) |
 | Agenda y recordatorios | ⏳ (requiere SMTP, p. ej. Resend) |
 | Facturación Verifactu y cobros | ⏳ |
 | Informes PDF | ⏳ |
+
+## Base de alimentos
+
+- Catálogo base: 177 alimentos habituales en España mapeados por código oficial a **USDA SR28** (dominio público). Lista curada en `scripts/foods/curated.py`; la migración se genera con `scripts/foods/build_seed.py` (nunca se escriben valores a mano).
+- **Hidratos disponibles** (hidratos por diferencia − fibra), criterio UE. Sal = sodio × 2,5.
+- Los valores de las recetas no se almacenan: se calculan siempre a partir de los alimentos (`src/lib/nutrition/recipes.ts`).
+- Etiquetas calculadas (vegana, vegetariana, pescetariana, sin gluten, sin leche, alta en proteína ≥ 20 % kcal, alta en fibra ≥ 6 g/100 g según Reglamento CE 1924/2006).
+- Productos que no estén en el catálogo (p. ej. jamón curado español) se añaden como alimento propio; la app comprueba que la energía cuadre con los macronutrientes.

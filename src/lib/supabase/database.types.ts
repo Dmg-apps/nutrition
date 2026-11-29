@@ -103,6 +103,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"foods": {
+                  Row: {
+                    "allergens": (string)[],"carbs_g": number,"category": string,"clinic_id": string | null,"created_at": string,"created_by": string | null,"fat_g": number,"fiber_g": number,"id": string,"kcal": number,"micros": NonNullable<Json>,"name": string,"origin": Database["public"]['Enums']["food_origin"],"protein_g": number,"salt_g": number | null,"sat_fat_g": number | null,"source": string,"source_code": string | null,"sugars_g": number | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allergens"?: (string)[],"carbs_g": number,"category": string,"clinic_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"fat_g": number,"fiber_g"?: number,"id"?: string,"kcal": number,"micros"?: NonNullable<Json>,"name": string,"origin"?: Database["public"]['Enums']["food_origin"],"protein_g": number,"salt_g"?: number | null,"sat_fat_g"?: number | null,"source"?: string,"source_code"?: string | null,"sugars_g"?: number | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "allergens"?: (string)[],"carbs_g"?: number,"category"?: string,"clinic_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"fat_g"?: number,"fiber_g"?: number,"id"?: string,"kcal"?: number,"micros"?: NonNullable<Json>,"name"?: string,"origin"?: Database["public"]['Enums']["food_origin"],"protein_g"?: number,"salt_g"?: number | null,"sat_fat_g"?: number | null,"source"?: string,"source_code"?: string | null,"sugars_g"?: number | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "foods_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"measurements": {
                   Row: {
                     "bmi": number | null,"body_fat_pct": number | null,"clinic_id": string,"created_at": string,"created_by": string | null,"height_cm": number | null,"hip_cm": number | null,"id": string,"measured_at": string,"muscle_mass_kg": number | null,"notes": string | null,"other_perimeters": NonNullable<Json>,"patient_id": string,"source": Database["public"]['Enums']["measurement_source"],"waist_cm": number | null,"weight_kg": number | null
@@ -169,24 +189,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"recipe_ingredients": {
+                  Row: {
+                    "clinic_id": string,"food_id": string,"grams": number,"id": string,"note": string | null,"position": number,"recipe_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinic_id": string,"food_id": string,"grams": number,"id"?: string,"note"?: string | null,"position"?: number,"recipe_id": string
+                  }
+                  Update: {
+                    "clinic_id"?: string,"food_id"?: string,"grams"?: number,"id"?: string,"note"?: string | null,"position"?: number,"recipe_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recipe_ingredients_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recipe_ingredients_food_id_fkey"
+      columns: ["food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recipe_ingredients_recipe_id_fkey"
+      columns: ["recipe_id"]
+isOneToOne: false
+      referencedRelation: "recipes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recipes": {
+                  Row: {
+                    "clinic_id": string,"created_at": string,"created_by": string | null,"id": string,"instructions": string | null,"meal_types": (string)[],"name": string,"notes": string | null,"photo_path": string | null,"prep_minutes": number | null,"servings": number,"tags": (string)[],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinic_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"instructions"?: string | null,"meal_types"?: (string)[],"name": string,"notes"?: string | null,"photo_path"?: string | null,"prep_minutes"?: number | null,"servings"?: number,"tags"?: (string)[],"updated_at"?: string
+                  }
+                  Update: {
+                    "clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"instructions"?: string | null,"meal_types"?: (string)[],"name"?: string,"notes"?: string | null,"photo_path"?: string | null,"prep_minutes"?: number | null,"servings"?: number,"tags"?: (string)[],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recipes_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "current_clinic_id":
-{ Args: Record<PropertyKey, never>; Returns: string
-                           },
-"current_patient_id":
-{ Args: Record<PropertyKey, never>; Returns: string
-                           },
-"is_nutritionist":
-{ Args: Record<PropertyKey, never>; Returns: boolean
+            "save_recipe":
+{ Args: { "p_id"?: string,"p_ingredients": Json,"p_recipe": Json }; Returns: string
                            }
           }
           Enums: {
-            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","biological_sex": "female"|"male","measurement_source": "nutritionist"|"patient"
+            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","biological_sex": "female"|"male","food_origin": "vegetal"|"lacteo"|"huevo"|"pescado"|"marisco"|"carne"|"miel","measurement_source": "nutritionist"|"patient"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -306,7 +372,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"biological_sex": ["female", "male"],"measurement_source": ["nutritionist", "patient"]
+            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"biological_sex": ["female", "male"],"food_origin": ["vegetal", "lacteo", "huevo", "pescado", "marisco", "carne", "miel"],"measurement_source": ["nutritionist", "patient"]
           }
         }
 } as const

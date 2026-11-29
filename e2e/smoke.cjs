@@ -138,6 +138,57 @@ function check(cond, msg) {
   await page.goto(`${BASE}/agenda`);
   check(await page.isVisible("text=todavía no está conectado"), "módulo pendiente sin simulación");
 
+  // Recetario
+  await page.goto(`${BASE}/recetario`);
+  check((await page.locator("ul li a[href^='/recetario/']").count()) === 3, "recetario con 3 recetas demo");
+  await page.fill("input[name=q]", "brócoli");
+  await page.press("input[name=q]", "Enter");
+  await page.waitForURL("**q=br**", { waitUntil: "commit" });
+  await page.waitForSelector("text=Salmón al horno");
+  check((await page.locator("ul li a[href^='/recetario/']").count()) === 1, "búsqueda de recetas por ingrediente");
+
+  await page.goto(`${BASE}/recetario/alimentos`);
+  await page.fill("#f_name", "Pan de espelta E2E");
+  await page.fill("#f_kcal", "900");
+  await page.fill("#f_protein_g", "10");
+  await page.fill("#f_carbs_g", "45");
+  await page.fill("#f_fat_g", "3");
+  await page.click("button:has-text('Añadir alimento')");
+  await page.waitForSelector("text=No cuadra con los macronutrientes");
+  check(true, "alimento propio con energía incoherente rechazado");
+  await page.fill("#f_kcal", "250");
+  await page.click("button:has-text('Añadir alimento')");
+  await page.waitForSelector("td:has-text('Pan de espelta E2E')");
+  check(true, "alimento propio creado");
+
+  await page.goto(`${BASE}/recetario/nueva`);
+  await page.fill("#r_name", "Tostada E2E");
+  await page.click("label:has-text('Desayuno')");
+  await page.fill("input[aria-label='Buscar alimento']", "espelta");
+  await page.click("[role=option]:has-text('Pan de espelta E2E')");
+  await page.fill("input[aria-label='Gramos de Pan de espelta E2E']", "60");
+  await page.fill("input[aria-label='Buscar alimento']", "aceite de oliva");
+  await page.click("[role=option]:has-text('Aceite de oliva')");
+  await page.fill("input[aria-label='Gramos de Aceite de oliva']", "10");
+  // 60 g × 250/100 + 10 g × 884/100 = 150 + 88,4 = 238
+  await page.waitForSelector("text=238");
+  check(true, "cálculo en vivo de la receta (238 kcal)");
+  await page.click("button:has-text('Guardar receta')");
+  await page.waitForURL(/\/recetario\/[0-9a-f-]{36}/, { waitUntil: "commit" });
+  await page.waitForSelector("h1:has-text('Tostada E2E')");
+  check((await page.textContent("main")).includes("238"), "receta guardada con sus valores");
+  await page.click("button:has-text('Duplicar')");
+  await page.waitForURL("**/editar?duplicada=1", { waitUntil: "commit" });
+  check((await page.inputValue("#r_name")) === "Tostada E2E (copia)", "receta duplicada");
+  await page.fill("input[aria-label='Gramos de Pan de espelta E2E']", "120");
+  await page.click("button:has-text('Guardar cambios')");
+  await page.waitForSelector("h1:has-text('Tostada E2E (copia)')");
+  check((await page.textContent("main")).includes("388"), "edición recalcula (388 kcal)");
+  await page.click("button[aria-label='Eliminar receta']");
+  await page.click("button:has-text('Eliminar') >> nth=-1");
+  await page.waitForURL("**/recetario?eliminada=1", { waitUntil: "commit" });
+  check(true, "receta eliminada");
+
   // Paciente
   await ctx.clearCookies();
   await page.goto(`${BASE}/login`);
