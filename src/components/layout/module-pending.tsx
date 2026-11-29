@@ -1,10 +1,9 @@
-import { Construction } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Check } from "lucide-react";
 import { PageHeader } from "@/components/ui/misc";
 
 /**
  * Página honesta para módulos aún no implementados: no simula funciones,
- * explica qué incluirá y en qué fase se construye.
+ * explica qué incluirá, en qué fase se construye y qué falta para activarlo.
  */
 export function ModulePending({
   title,
@@ -19,41 +18,45 @@ export function ModulePending({
 }) {
   return (
     <>
-      <PageHeader title={title} description={`Módulo planificado · ${phase}`} />
-      <Card>
-        <CardContent className="grid gap-6 md:grid-cols-[auto_1fr]">
-          <span className="flex size-12 items-center justify-center rounded-full bg-warning-50 text-warning-700">
-            <Construction className="size-6" aria-hidden />
+      <PageHeader
+        title={title}
+        description={
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-flex h-5 items-center rounded bg-warning-50 px-1.5 text-[11px] font-medium text-warning-700 ring-1 ring-inset ring-warning-700/20">
+              En desarrollo · {phase}
+            </span>
+            Este módulo todavía no está conectado. No se muestra ninguna función simulada.
           </span>
-          <div className="grid gap-4">
-            <p className="text-sm text-ink-soft">
-              Este módulo todavía no está conectado. No se muestra ninguna función simulada: cuando esté listo,
-              aparecerá aquí con datos reales.
-            </p>
-            <div>
-              <p className="text-sm font-semibold">Incluirá</p>
-              <ul className="mt-2 grid gap-1 text-sm text-ink-soft sm:grid-cols-2">
-                {features.map((f) => (
-                  <li key={f} className="flex gap-2">
-                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-sage-500" aria-hidden />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {requires && requires.length > 0 && (
-              <div>
-                <p className="text-sm font-semibold">Necesitará para activarse</p>
-                <ul className="mt-2 grid gap-1 text-sm text-ink-soft">
-                  {requires.map((r) => (
-                    <li key={r}>· {r}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+        }
+      />
+      <div className="grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-sand-200 md:grid-cols-2">
+        <section className="bg-white p-5">
+          <h2 className="text-[13px] font-semibold">Qué incluirá</h2>
+          <ul className="mt-3 grid gap-2 text-[13px] text-ink-soft">
+            {features.map((f) => (
+              <li key={f} className="flex gap-2">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-sage-500" aria-hidden />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="bg-white p-5">
+          <h2 className="text-[13px] font-semibold">Qué falta para activarlo</h2>
+          {requires && requires.length > 0 ? (
+            <ul className="mt-3 grid gap-2 text-[13px] text-ink-soft">
+              {requires.map((r) => (
+                <li key={r} className="flex gap-2">
+                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-ink-faint" aria-hidden />
+                  {r}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-[13px] text-ink-muted">Solo desarrollo: no necesita servicios externos.</p>
+          )}
+        </section>
+      </div>
     </>
   );
 }

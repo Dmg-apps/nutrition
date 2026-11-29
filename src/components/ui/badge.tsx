@@ -2,14 +2,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const badgeVariants = cva("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", {
+const badgeVariants = cva("inline-flex h-5 items-center gap-1 rounded px-1.5 text-[11px] font-medium ring-1 ring-inset", {
   variants: {
     tone: {
-      neutral: "bg-sand-100 text-ink-soft",
-      sage: "bg-sage-100 text-sage-800",
-      warning: "bg-warning-50 text-warning-700",
-      danger: "bg-danger-50 text-danger-600",
-      info: "bg-info-50 text-info-700",
+      neutral: "bg-sand-50 text-ink-soft ring-sand-200",
+      sage: "bg-sage-50 text-sage-700 ring-sage-200",
+      warning: "bg-warning-50 text-warning-700 ring-warning-700/20",
+      danger: "bg-danger-50 text-danger-600 ring-danger-600/20",
+      info: "bg-info-50 text-info-700 ring-info-700/20",
     },
   },
   defaultVariants: { tone: "neutral" },

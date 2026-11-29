@@ -31,8 +31,8 @@ export default async function PortalPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Hola, {me.first_name || user.fullName}</h1>
-        <p className="mt-1 text-sm text-ink-muted">Aquí puedes seguir tu evolución y registrar tus mediciones entre consultas.</p>
+        <h1 className="text-xl font-semibold tracking-[-0.015em]">Hola, {me.first_name || user.fullName}</h1>
+        <p className="mt-1 text-[13px] text-ink-muted">Aquí puedes seguir tu evolución y registrar tus mediciones entre consultas.</p>
       </div>
 
       {me.goals.length > 0 && (
@@ -77,7 +77,7 @@ export default async function PortalPage() {
           <CardContent className="overflow-x-auto px-0">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-sand-200 text-left text-xs uppercase tracking-wide text-ink-muted">
+                <tr className="border-b border-sand-200 text-left text-xs text-ink-muted">
                   <th className="px-5 py-2 font-medium">Fecha</th>
                   <th className="px-3 py-2 font-medium">Peso</th>
                   <th className="px-3 py-2 font-medium">Cintura</th>

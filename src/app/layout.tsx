@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "NutriLife", template: "%s · NutriLife" },
@@ -12,17 +13,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2f4a3a",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={inter.variable}>
+    <html lang="es" className={`${geist.variable} ${geistMono.variable}`}>
       <body className="min-h-dvh">
         {children}
-        <Toaster position="top-right" richColors closeButton />
+        <Toaster position="bottom-right" closeButton toastOptions={{ className: "!rounded-lg !border-sand-200 !text-[13px] !shadow-[var(--shadow-pop)]" }} />
       </body>
     </html>
   );

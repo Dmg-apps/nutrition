@@ -11,8 +11,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { aviso } = await searchParams;
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Bienvenida de nuevo</h1>
-      <p className="mb-8 mt-1 text-sm text-ink-muted">Accede a tu consulta o a tu portal de paciente.</p>
+      <h1 className="text-xl font-semibold tracking-[-0.015em]">Iniciar sesión</h1>
+      <p className="mb-7 mt-1 text-[13px] text-ink-muted">Accede a tu consulta o a tu portal de paciente.</p>
       <LoginForm notice={aviso ? NOTICES[aviso] : undefined} />
     </>
   );

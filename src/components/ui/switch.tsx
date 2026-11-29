@@ -23,11 +23,11 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       aria-describedby={describedBy}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-sand-300 transition-colors data-[state=checked]:bg-sage-700",
+        "relative inline-flex h-[18px] w-8 shrink-0 cursor-pointer items-center rounded-full bg-sand-300 transition-colors data-[state=checked]:bg-sage-600",
         className,
       )}
     >
-      <RadixSwitch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[22px]" />
+      <RadixSwitch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-[16px]" />
     </RadixSwitch.Root>
   );
 }

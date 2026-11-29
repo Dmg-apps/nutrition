@@ -198,7 +198,7 @@ export function RequirementsCalculator({ patient }: { patient: CalculatorPatient
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-sand-200 text-left text-xs uppercase tracking-wide text-ink-muted">
+                        <tr className="border-b border-sand-200 text-left text-xs text-ink-muted">
                           <th className="py-2 pr-4 font-medium">Comida</th>
                           <th className="py-2 pr-4 font-medium">Hora</th>
                           <th className="py-2 pr-4 text-right font-medium">%</th>

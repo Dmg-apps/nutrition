@@ -1,13 +1,13 @@
-import { CalendarPlus, Receipt, Sparkles, UserPlus, Users } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Receipt, Sparkles, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MonthlyBars } from "@/components/charts/bar-chart";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { EmptyState, PageHeader, StatStrip } from "@/components/ui/misc";
 import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/utils";
+import { formatDate, initials } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -57,30 +57,99 @@ export default async function DashboardPage() {
   }));
 
   const firstName = user.fullName.split(" ")[0];
+  const hour = now.getHours();
+  const greeting = hour < 13 ? "Buenos días" : hour < 21 ? "Buenas tardes" : "Buenas noches";
 
   return (
     <>
       <PageHeader
-        title={`Hola, ${firstName}`}
+        title={`${greeting}, ${firstName}`}
         description={new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" }).format(now)}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/pacientes">
+                <Users /> Ver pacientes
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/pacientes/nuevo">
+                <UserPlus /> Nuevo paciente
+              </Link>
+            </Button>
+          </>
+        }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <QuickAction href="/pacientes/nuevo" icon={UserPlus} label="Nuevo paciente" />
-        <QuickAction href="/agenda" icon={CalendarPlus} label="Programar cita" pending />
-        <QuickAction href="/dietas" icon={Sparkles} label="Generar dieta" pending />
-        <QuickAction href="/facturacion" icon={Receipt} label="Registrar pago" pending />
-      </div>
+      <StatStrip
+        className="mb-6"
+        items={[
+          { label: "Pacientes activos", value: list.length },
+          { label: "Nuevos este mes", value: newThisMonth },
+          { label: "Necesitan seguimiento", value: needFollowUp.length, hint: `Sin medición en ${FOLLOW_UP_DAYS} días` },
+          { label: "Consultas hoy", value: "—", hint: "Disponible con la Agenda", muted: true },
+        ]}
+      />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="Pacientes activos" value={list.length} />
-        <Kpi label="Nuevos este mes" value={newThisMonth} />
-        <Kpi label="Necesitan seguimiento" value={needFollowUp.length} hint={`Sin medición en ${FOLLOW_UP_DAYS} días`} />
-        <Kpi label="Consultas hoy" value="—" hint="Disponible con la Agenda (fase 8)" muted />
-      </div>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <CardHeader className="flex-row items-center justify-between">
+            <div>
+              <CardTitle>Pacientes que necesitan seguimiento</CardTitle>
+              <CardDescription>Sin mediciones en los últimos {FOLLOW_UP_DAYS} días</CardDescription>
+            </div>
+          </CardHeader>
+          {needFollowUp.length === 0 ? (
+            <EmptyState icon={Users} title="Todo al día" description="Todos tus pacientes tienen mediciones recientes." />
+          ) : (
+            <ul className="divide-y divide-sand-200">
+              {needFollowUp.slice(0, 7).map((p) => (
+                <li key={p.id}>
+                  <Link
+                    href={`/pacientes/${p.id}?tab=antropometria`}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-sand-50"
+                  >
+                    <span className="flex size-6 items-center justify-center rounded-full bg-sand-100 text-[10px] font-semibold text-ink-soft">
+                      {initials(p.first_name, p.last_name)}
+                    </span>
+                    <span className="flex-1 truncate font-medium">
+                      {p.first_name} {p.last_name}
+                    </span>
+                    <span className="tabular text-xs text-ink-muted">
+                      {p.last ? `Última medición ${formatDate(p.last)}` : "Sin mediciones"}
+                    </span>
+                    <ArrowUpRight className="size-3.5 text-ink-faint" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Próximamente en tu panel</CardTitle>
+            <CardDescription>Se activarán con sus módulos</CardDescription>
+          </CardHeader>
+          <ul className="divide-y divide-sand-200 text-[13px]">
+            {[
+              [CalendarDays, "Próximas citas", "Agenda"],
+              [Receipt, "Ingresos del mes y pagos pendientes", "Facturación"],
+              [Sparkles, "Planes pendientes de aprobar", "Generador de dietas"],
+            ].map(([Icon, label, module]) => {
+              const I = Icon as typeof Users;
+              return (
+                <li key={label as string} className="flex items-center gap-3 px-4 py-3 text-ink-muted">
+                  <I className="size-4 text-ink-faint" aria-hidden />
+                  <span className="flex-1">{label as string}</span>
+                  <span className="text-[11px] text-ink-faint">{module as string}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Nuevos pacientes</CardTitle>
             <CardDescription>Últimos 6 meses</CardDescription>
@@ -89,83 +158,17 @@ export default async function DashboardPage() {
             <MonthlyBars data={newByMonth} label="Nuevos pacientes" />
           </CardContent>
         </Card>
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Actividad: mediciones registradas</CardTitle>
-            <CardDescription>Últimos 6 meses</CardDescription>
+            <CardTitle>Mediciones registradas</CardTitle>
+            <CardDescription>Actividad de los últimos 6 meses</CardDescription>
           </CardHeader>
           <CardContent>
             <MonthlyBars data={measByMonth} label="Mediciones" />
           </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Pacientes que necesitan seguimiento</CardTitle>
-            <CardDescription>Sin mediciones en los últimos {FOLLOW_UP_DAYS} días</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            {needFollowUp.length === 0 ? (
-              <EmptyState icon={Users} title="Todo al día" description="Todos tus pacientes tienen mediciones recientes." />
-            ) : (
-              <ul className="divide-y divide-sand-200">
-                {needFollowUp.slice(0, 8).map((p) => (
-                  <li key={p.id}>
-                    <Link href={`/pacientes/${p.id}?tab=antropometria`} className="flex items-center justify-between gap-3 py-3 hover:text-sage-800">
-                      <span className="font-medium">
-                        {p.first_name} {p.last_name}
-                      </span>
-                      <Badge tone={p.last ? "warning" : "neutral"}>{p.last ? `Última: ${formatDate(p.last)}` : "Sin mediciones"}</Badge>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Próximas citas</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-ink-muted">Se mostrarán aquí cuando la Agenda esté conectada (fase 8).</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Ingresos y pagos pendientes</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-ink-muted">Se mostrarán aquí cuando Facturación esté conectada (fase 9).</CardContent>
         </Card>
       </div>
     </>
   );
 }
 
-function Kpi({ label, value, hint, muted }: { label: string; value: React.ReactNode; hint?: string; muted?: boolean }) {
-  return (
-    <Card>
-      <CardContent>
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
-        <p className={`mt-2 text-3xl font-semibold tabular-nums ${muted ? "text-ink-muted" : "text-ink"}`}>{value}</p>
-        {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-function QuickAction({ href, icon: Icon, label, pending }: { href: string; icon: typeof Users; label: string; pending?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center gap-3 rounded-[var(--radius-card)] border border-sand-200 bg-white px-4 py-3 text-sm font-medium shadow-[var(--shadow-card)] transition-colors hover:border-sage-300 hover:bg-sage-50"
-    >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-sage-100 text-sage-800">
-        <Icon className="size-[18px]" aria-hidden />
-      </span>
-      <span>
-        {label}
-        {pending && <span className="block text-xs font-normal text-ink-muted">Próximamente</span>}
-      </span>
-    </Link>
-  );
-}

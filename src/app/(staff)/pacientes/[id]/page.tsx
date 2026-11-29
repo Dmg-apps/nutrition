@@ -1,4 +1,4 @@
-import { ArrowLeft, NotebookPen, Ruler } from "lucide-react";
+import { NotebookPen, Ruler } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +13,7 @@ import { RequirementsCalculator, type CalculatorPatient } from "@/components/pat
 import { RowDelete } from "@/components/patients/row-delete";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Alert, EmptyState } from "@/components/ui/misc";
+import { Alert, EmptyState, Property, PropertyList, Stat } from "@/components/ui/misc";
 import { ageInYears, BMI_CATEGORY_LABEL, bmiCategory, waistHipRatio, waistRisk } from "@/lib/nutrition/anthropometry";
 import { eatingHours } from "@/lib/nutrition/schedule";
 import type { PregnancyStatus } from "@/lib/nutrition/types";
@@ -86,21 +86,18 @@ export default async function PatientPage({ params, searchParams }: Params) {
       {sp.creado && <FlashToast message="Paciente creado." />}
       {sp.guardado && <FlashToast message="Cambios guardados." />}
 
-      <Link href="/pacientes" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> Pacientes
-      </Link>
-
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-4">
-          <span className="flex size-14 items-center justify-center rounded-full bg-sage-200 text-lg font-semibold text-sage-900">
+      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex items-start gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sage-100 text-sm font-semibold text-sage-800">
             {initials(patient.first_name, patient.last_name)}
           </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{fullName}</h1>
-            <p className="text-sm text-ink-muted">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-[-0.015em]">{fullName}</h1>
+            <p className="mt-0.5 text-[13px] text-ink-muted">
               {SEX_LABEL[patient.sex]} · {age} años · {labelOf(DIET_OPTIONS, patient.diet_type)}
+              {patient.email && <span className="hidden sm:inline"> · {patient.email}</span>}
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1">
               {patient.archived_at && <Badge tone="warning">Archivado</Badge>}
               {fh.pregnant && <Badge tone="info">Embarazo · semana {fh.pregnancy_week}</Badge>}
               {fh.lactating && <Badge tone="info">Lactancia</Badge>}
@@ -121,7 +118,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
       </div>
 
       {(patient.allergies.length > 0 || patient.intolerances.length > 0 || patient.allergies_other) && (
-        <Alert tone="danger" className="mb-6" title="Alergias e intolerancias">
+        <Alert tone="danger" className="mb-5" title="Alergias e intolerancias">
           {[
             ...patient.allergies.map((a) => labelOf(ALLERGEN_OPTIONS, a)),
             ...patient.intolerances.map((i) => `${labelOf(INTOLERANCE_OPTIONS, i)} (intolerancia)`),
@@ -133,15 +130,15 @@ export default async function PatientPage({ params, searchParams }: Params) {
       )}
 
       <nav aria-label="Secciones de la ficha" className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <ul className="flex min-w-max gap-1 border-b border-sand-200">
+        <ul className="flex min-w-max gap-4 border-b border-sand-200">
           {TABS.map((t) => (
             <li key={t.key}>
               <Link
                 href={`/pacientes/${id}?tab=${t.key}`}
                 aria-current={tab === t.key ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-block border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
-                  tab === t.key ? "border-sage-700 text-sage-900" : "border-transparent text-ink-muted hover:text-ink",
+                  "-mb-px inline-block border-b-2 py-2 text-[13px] font-medium transition-colors",
+                  tab === t.key ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink",
                 )}
               >
                 {t.label}
@@ -152,80 +149,100 @@ export default async function PatientPage({ params, searchParams }: Params) {
       </nav>
 
       {tab === "resumen" && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Datos clínicos</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                <Item label="Fecha de nacimiento" value={`${formatDate(patient.birth_date)} (${age} años)`} />
-                <Item label="Ocupación" value={patient.occupation} />
-                <Item label="Actividad física" value={labelOf(ACTIVITY_OPTIONS, patient.activity_level)} />
-                {patient.is_athlete && (
-                  <Item label="Deporte" value={`${patient.sport ?? "—"} · ${formatNumber(patient.training_hours_per_week, "h/semana")}`} />
-                )}
-                <Item label="Medicación" value={patient.medication} wide />
-                <Item label="Antecedentes personales" value={patient.medical_history} wide />
-                <Item label="Antecedentes familiares" value={patient.family_history} wide />
-                <Item label="Sueño" value={patient.sleep_quality ? SLEEP_LABEL[patient.sleep_quality] : null} />
-                <Item label="Estrés" value={patient.stress_level ? STRESS_LABEL[patient.stress_level] : null} />
-                <Item label="Hidratación" value={formatNumber(patient.hydration_liters, "L/día")} />
-                <Item label="Aversiones" value={patient.aversions.length ? patient.aversions.join(", ") : null} />
-                {patient.fasting_enabled && patient.eating_window_start && patient.eating_window_end && (
-                  <Item
-                    label="Ayuno intermitente"
-                    value={`${patient.fasting_hours} h de ayuno · ventana ${patient.eating_window_start.slice(0, 5)}–${patient.eating_window_end.slice(0, 5)} (${eatingHours(patient.eating_window_start, patient.eating_window_end)} h) · ${patient.fasting_meals} comidas`}
-                    wide
-                  />
-                )}
-                {patient.sex === "female" && <FemaleSummary fh={fh} />}
-                {patient.sex === "male" && <MaleSummary mh={mh} />}
-                <Item label="Otros datos clínicos" value={patient.other_clinical} wide />
-              </dl>
-            </CardContent>
-          </Card>
-          <div className="grid content-start gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Última antropometría</CardTitle>
-                <CardDescription>{latest ? formatDate(latest.measured_at) : "Sin mediciones"}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-4">
-                <Item label="Peso" value={formatNumber(lastWeight, "kg")} />
-                <Item label="IMC" value={lastBmi ? `${formatNumber(lastBmi)}${age >= 18 ? ` · ${BMI_CATEGORY_LABEL[bmiCategory(lastBmi)]}` : ""}` : null} />
-                <Item label="% grasa" value={formatNumber(lastFat, "%")} />
-                <Item
-                  label="Cintura"
-                  value={
-                    lastWaist
-                      ? `${formatNumber(lastWaist, "cm")} · riesgo ${waistRisk(patient.sex, lastWaist).replace("_", " ")}`
-                      : null
-                  }
-                />
-                {lastWaist && lastHip && <Item label="Índice cintura/cadera" value={formatNumber(waistHipRatio(lastWaist, lastHip))} />}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Objetivos</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                {patient.goals.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {patient.goals.map((g) => (
-                      <Badge key={g} tone="sage">
-                        {labelOf(GOAL_OPTIONS, g)}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-ink-muted">Sin objetivos definidos.</p>
-                )}
-                {patient.goals_notes && <p className="whitespace-pre-line text-sm text-ink-soft">{patient.goals_notes}</p>}
-              </CardContent>
-            </Card>
+        <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
+          <div className="grid content-start gap-0 divide-y divide-sand-200">
+            <Section title="Salud y hábitos">
+              <PropertyList>
+                <Property label="Medicación">{patient.medication}</Property>
+                <Property label="Antecedentes">{patient.medical_history}</Property>
+                <Property label="Familiares">{patient.family_history}</Property>
+                <Property label="Sueño">{patient.sleep_quality ? SLEEP_LABEL[patient.sleep_quality] : null}</Property>
+                <Property label="Estrés">{patient.stress_level ? STRESS_LABEL[patient.stress_level] : null}</Property>
+                <Property label="Hidratación">{patient.hydration_liters != null ? formatNumber(patient.hydration_liters, "L/día") : null}</Property>
+              </PropertyList>
+            </Section>
+            <Section title="Alimentación">
+              <PropertyList>
+                <Property label="Modalidad">
+                  {labelOf(DIET_OPTIONS, patient.diet_type)}
+                  {patient.diet_type_other && ` · ${patient.diet_type_other}`}
+                </Property>
+                <Property label="Aversiones">
+                  {patient.aversions.length ? patient.aversions.join(", ") : null}
+                  {patient.aversions_notes && <span className="text-ink-muted"> · {patient.aversions_notes}</span>}
+                </Property>
+                <Property label="Ayuno">
+                  {patient.fasting_enabled && patient.eating_window_start && patient.eating_window_end
+                    ? `${patient.fasting_hours} h · ventana ${patient.eating_window_start.slice(0, 5)}–${patient.eating_window_end.slice(0, 5)} (${eatingHours(patient.eating_window_start, patient.eating_window_end)} h) · ${patient.fasting_meals} comidas`
+                    : null}
+                </Property>
+              </PropertyList>
+            </Section>
+            <Section title={patient.sex === "female" ? "Salud de la mujer" : "Salud del hombre"}>
+              <PropertyList>
+                {patient.sex === "female" ? <FemaleSummary fh={fh} /> : <MaleSummary mh={mh} />}
+                <Property label="Otros datos">{patient.other_clinical}</Property>
+              </PropertyList>
+            </Section>
+            <Section title="Objetivos">
+              {patient.goals.length ? (
+                <div className="flex flex-wrap gap-1">
+                  {patient.goals.map((g) => (
+                    <Badge key={g} tone="sage">
+                      {labelOf(GOAL_OPTIONS, g)}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-ink-faint">Sin objetivos definidos.</p>
+              )}
+              {patient.goals_notes && <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-ink-soft">{patient.goals_notes}</p>}
+            </Section>
           </div>
+
+          <aside className="grid content-start gap-6 lg:border-l lg:border-sand-200 lg:pl-8">
+            <div>
+              <p className="mb-3 text-xs font-medium text-ink-muted">Propiedades</p>
+              <PropertyList>
+                <Property label="Nacimiento">{formatDate(patient.birth_date)}</Property>
+                <Property label="Ocupación">{patient.occupation}</Property>
+                <Property label="Actividad">{labelOf(ACTIVITY_OPTIONS, patient.activity_level)}</Property>
+                {patient.is_athlete && (
+                  <Property label="Deporte">
+                    {patient.sport ?? "—"} · {formatNumber(patient.training_hours_per_week, "h/sem")}
+                  </Property>
+                )}
+                <Property label="Correo">{patient.email}</Property>
+                <Property label="Teléfono">{patient.phone}</Property>
+                <Property label="Alta">{formatDate(patient.created_at)}</Property>
+              </PropertyList>
+            </div>
+            <div className="border-t border-sand-200 pt-6">
+              <div className="mb-3 flex items-baseline justify-between">
+                <p className="text-xs font-medium text-ink-muted">Última antropometría</p>
+                <span className="text-[11px] text-ink-faint">{latest ? formatDate(latest.measured_at) : ""}</span>
+              </div>
+              {latest ? (
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                  <Stat label="Peso" value={formatNumber(lastWeight, "kg")} />
+                  <Stat
+                    label="IMC"
+                    value={formatNumber(lastBmi)}
+                    hint={lastBmi && age >= 18 ? BMI_CATEGORY_LABEL[bmiCategory(lastBmi)] : undefined}
+                  />
+                  <Stat label="Grasa" value={lastFat != null ? `${formatNumber(lastFat)} %` : "—"} />
+                  <Stat
+                    label="Cintura"
+                    value={formatNumber(lastWaist, "cm")}
+                    hint={lastWaist ? `Riesgo ${waistRisk(patient.sex, lastWaist).replace("_", " ")}` : undefined}
+                  />
+                  {lastWaist && lastHip && <Stat label="Cintura/cadera" value={formatNumber(waistHipRatio(lastWaist, lastHip))} />}
+                </div>
+              ) : (
+                <p className="text-[13px] text-ink-faint">Sin mediciones todavía.</p>
+              )}
+            </div>
+          </aside>
         </div>
       )}
 
@@ -259,7 +276,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 <CardContent className="overflow-x-auto px-0 pb-2">
                   <table className="w-full min-w-[720px] text-sm">
                     <thead>
-                      <tr className="border-b border-sand-200 text-left text-xs uppercase tracking-wide text-ink-muted">
+                      <tr className="border-b border-sand-200 text-left text-xs text-ink-muted">
                         {["Fecha", "Peso", "Altura", "IMC", "% grasa", "M. muscular", "Cintura", "Cadera", "Otros", "Origen", ""].map((h) => (
                           <th key={h} className="px-3 py-2 font-medium first:pl-5">
                             {h}
@@ -343,13 +360,17 @@ function series(ms: Array<Record<string, unknown>>, key: string): MetricPoint[] 
     .map((m) => ({ date: String(m.measured_at), value: Number(m[key]) }));
 }
 
-function Item({ label, value, wide }: { label: string; value: React.ReactNode; wide?: boolean }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className={cn(wide && "sm:col-span-2")}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</dt>
-      <dd className="mt-0.5 whitespace-pre-line text-sm text-ink">{value === null || value === undefined || value === "" ? "—" : value}</dd>
-    </div>
+    <section className="py-5 first:pt-0">
+      <h2 className="mb-3 text-[13px] font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
   );
+}
+
+function Item({ label, value }: { label: string; value: React.ReactNode }) {
+  return <Property label={label}>{value || null}</Property>;
 }
 
 const yes = (b?: boolean) => (b ? "Sí" : null);

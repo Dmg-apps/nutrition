@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/misc";
 export function LoginForm({ notice }: { notice?: string }) {
   const [state, action, pending] = useFormAction(signIn);
   return (
-    <form onSubmit={action} className="grid gap-4" noValidate>
+    <form onSubmit={action} className="grid gap-3.5" noValidate>
       {notice && <Alert tone="warning">{notice}</Alert>}
       {state.message && <Alert tone="danger">{state.message}</Alert>}
       <Field label="Correo electrónico" htmlFor="email" error={state.fieldErrors?.email}>
@@ -26,10 +26,10 @@ export function LoginForm({ notice }: { notice?: string }) {
           aria-invalid={!!state.fieldErrors?.password}
         />
       </Field>
-      <Button type="submit" size="lg" disabled={pending} className="mt-2">
+      <Button type="submit" size="lg" disabled={pending} className="mt-1">
         {pending ? "Entrando…" : "Entrar"}
       </Button>
-      <Link href="/recuperar" className="text-center text-sm text-sage-700 hover:underline">
+      <Link href="/recuperar" className="text-center text-[13px] text-ink-muted hover:text-ink">
         ¿Has olvidado tu contraseña?
       </Link>
     </form>

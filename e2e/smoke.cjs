@@ -38,11 +38,11 @@ function check(cond, msg) {
 
   // Lista y búsqueda
   await page.goto(`${BASE}/pacientes`);
-  check((await page.locator("ul li a[href^='/pacientes/']").count()) === 7, "lista de 7 pacientes demo");
+  check((await page.locator("tbody tr a[href^='/pacientes/']").count()) === 7, "lista de 7 pacientes demo");
   await page.fill("input[name=q]", "javier");
   await page.press("input[name=q]", "Enter");
   await page.waitForURL("**q=javier**", { waitUntil: "commit" });
-  check((await page.locator("ul li a[href^='/pacientes/']").count()) === 1, "búsqueda filtra");
+  check((await page.locator("tbody tr a[href^='/pacientes/']").count()) === 1, "búsqueda filtra");
   await page.screenshot({ path: `${OUT}/03-pacientes.png` });
 
   // Crear paciente con lógica condicional
@@ -128,7 +128,7 @@ function check(cond, msg) {
 
   // Ficha demo con gráficos
   await page.goto(`${BASE}/pacientes?q=Javier`);
-  await page.click("ul li a[href^='/pacientes/']");
+  await page.click("tbody tr a[href^='/pacientes/']");
   await page.waitForURL(/\/pacientes\/[0-9a-f-]{36}/, { waitUntil: "commit" });
   await page.goto(`${page.url()}?tab=antropometria`);
   await page.waitForSelector(".recharts-line");

@@ -3,7 +3,7 @@ import {
   ChefHat,
   FileText,
   FlaskConical,
-  LayoutDashboard,
+  Home,
   Receipt,
   Settings,
   Sparkles,
@@ -15,16 +15,58 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Módulo aún no conectado. */
+  soon?: boolean;
 }
 
-export const STAFF_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/pacientes", label: "Pacientes", icon: Users },
-  { href: "/agenda", label: "Agenda", icon: CalendarDays },
-  { href: "/analiticas", label: "Analíticas", icon: FlaskConical },
-  { href: "/dietas", label: "Generador de dietas", icon: Sparkles },
-  { href: "/recetario", label: "Recetario", icon: ChefHat },
-  { href: "/facturacion", label: "Facturación", icon: Receipt },
-  { href: "/informes", label: "Informes", icon: FileText },
-  { href: "/configuracion", label: "Configuración", icon: Settings },
+export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "Consulta",
+    items: [
+      { href: "/dashboard", label: "Inicio", icon: Home },
+      { href: "/pacientes", label: "Pacientes", icon: Users },
+      { href: "/agenda", label: "Agenda", icon: CalendarDays, soon: true },
+    ],
+  },
+  {
+    label: "Herramientas clínicas",
+    items: [
+      { href: "/analiticas", label: "Analíticas", icon: FlaskConical, soon: true },
+      { href: "/dietas", label: "Generador de dietas", icon: Sparkles, soon: true },
+      { href: "/recetario", label: "Recetario", icon: ChefHat, soon: true },
+    ],
+  },
+  {
+    label: "Gestión",
+    items: [
+      { href: "/facturacion", label: "Facturación", icon: Receipt, soon: true },
+      { href: "/informes", label: "Informes", icon: FileText, soon: true },
+    ],
+  },
 ];
+
+export const SETTINGS_ITEM: NavItem = { href: "/configuracion", label: "Configuración", icon: Settings };
+
+export const ALL_NAV: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), SETTINGS_ITEM];
+
+const SEGMENT_LABEL: Record<string, string> = {
+  dashboard: "Inicio",
+  pacientes: "Pacientes",
+  nuevo: "Nuevo paciente",
+  editar: "Editar ficha",
+  agenda: "Agenda",
+  analiticas: "Analíticas",
+  dietas: "Generador de dietas",
+  recetario: "Recetario",
+  facturacion: "Facturación",
+  informes: "Informes",
+  configuracion: "Configuración",
+};
+
+export function breadcrumbsFor(pathname: string): Array<{ href: string; label: string }> {
+  const parts = pathname.split("/").filter(Boolean);
+  return parts.map((seg, i) => ({
+    href: `/${parts.slice(0, i + 1).join("/")}`,
+    label: SEGMENT_LABEL[seg] ?? (/^[0-9a-f-]{36}$/.test(seg) ? "Ficha" : seg),
+  }));
+}

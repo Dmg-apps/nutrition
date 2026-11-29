@@ -87,7 +87,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
   }
 
   return (
-    <form onSubmit={formAction} className="grid gap-8" noValidate>
+    <form onSubmit={formAction} className="grid" noValidate>
       {state.message && !state.ok && <Alert tone="danger">{state.message}</Alert>}
 
       <FormSection title="Datos generales">
@@ -140,7 +140,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
         </div>
         <div className="flex items-center gap-3">
           <Switch id="is_athlete_switch" checked={isAthlete} onCheckedChange={setIsAthlete} />
-          <label htmlFor="is_athlete_switch" className="text-sm font-medium text-ink-soft">
+          <label htmlFor="is_athlete_switch" className="text-[13px] text-ink-soft">
             Practica deporte de forma regular / deportista
           </label>
           {isAthlete && <input type="hidden" name="is_athlete" value="on" />}
@@ -220,7 +220,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
           )}
         </div>
         <div>
-          <p className="mb-2 text-sm font-medium text-ink-soft">Alergias (14 alérgenos UE)</p>
+          <p className="mb-2 text-xs font-medium text-ink-soft">Alergias (14 alérgenos UE)</p>
           <div className="flex flex-wrap gap-2">
             {ALLERGEN_OPTIONS.map((o) => (
               <CheckboxPill key={o.value} name="allergies" value={o.value} label={o.label} defaultChecked={patient?.allergies.includes(o.value)} />
@@ -228,7 +228,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
           </div>
         </div>
         <div>
-          <p className="mb-2 text-sm font-medium text-ink-soft">Intolerancias</p>
+          <p className="mb-2 text-xs font-medium text-ink-soft">Intolerancias</p>
           <div className="flex flex-wrap gap-2">
             {INTOLERANCE_OPTIONS.map((o) => (
               <CheckboxPill key={o.value} name="intolerances" value={o.value} label={o.label} defaultChecked={patient?.intolerances.includes(o.value)} />
@@ -256,15 +256,15 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
       <FormSection title="Ayuno intermitente">
         <div className="flex items-center gap-3">
           <Switch id="fasting_switch" checked={fasting} onCheckedChange={setFasting} />
-          <label htmlFor="fasting_switch" className="text-sm font-medium text-ink-soft">
+          <label htmlFor="fasting_switch" className="text-[13px] text-ink-soft">
             Realiza ayuno intermitente
           </label>
           {fasting && <input type="hidden" name="fasting_enabled" value="on" />}
         </div>
         {fasting && (
-          <div className="grid gap-4 rounded-xl bg-sage-50 p-4">
+          <div className="grid gap-4 rounded-lg border border-sand-200 bg-sand-50 p-4">
             <div>
-              <p className="mb-2 text-sm font-medium text-ink-soft">Horas de ayuno</p>
+              <p className="mb-2 text-xs font-medium text-ink-soft">Horas de ayuno</p>
               <div className="flex flex-wrap gap-2">
                 {FASTING_PRESETS.map((h) => (
                   <button
@@ -272,7 +272,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
                     type="button"
                     onClick={() => applyFastingPreset(h)}
                     aria-pressed={Number(fastingHours) === h}
-                    className="rounded-full border border-sand-300 bg-white px-3 py-1.5 text-sm aria-pressed:border-sage-600 aria-pressed:bg-sage-100 aria-pressed:text-sage-900"
+                    className="tabular inline-flex h-7 items-center rounded-md border border-sand-200 bg-white px-2.5 text-xs text-ink-soft hover:border-sand-300 aria-pressed:border-sage-600 aria-pressed:bg-sage-50 aria-pressed:text-sage-800"
                   >
                     {h}:{24 - h}
                   </button>
@@ -313,7 +313,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
               </Field>
             </div>
             {eatHours != null && (
-              <p className="text-sm text-sage-800" aria-live="polite">
+              <p className="text-xs text-ink-soft" aria-live="polite">
                 Ventana de alimentación: <strong>{eatHours} h</strong>
                 {Number(fastingHours) > 0 && Math.abs(eatHours + Number(fastingHours) - 24) > 0.01 && (
                   <span className="ml-2 text-warning-700">· no cuadra con {fastingHours} h de ayuno</span>
@@ -331,7 +331,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
         >
           <div className="flex items-center gap-3">
             <Switch id="show_all" checked={showAll} onCheckedChange={setShowAll} />
-            <label htmlFor="show_all" className="text-sm text-ink-soft">
+            <label htmlFor="show_all" className="text-[13px] text-ink-soft">
               Mostrar todos los campos
             </label>
           </div>
@@ -488,7 +488,7 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
         </Field>
       </FormSection>
 
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-sand-200 bg-cream/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t border-sand-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <Button variant="outline" asChild>
           <Link href={cancelHref}>Cancelar</Link>
         </Button>
@@ -516,7 +516,7 @@ function ToggleRow({
   return (
     <div className="flex items-center gap-3">
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      <label htmlFor={id} className="text-sm font-medium text-ink-soft">
+      <label htmlFor={id} className="text-[13px] text-ink-soft">
         {label}
       </label>
       {checked && <input type="hidden" name={name} value="on" />}
