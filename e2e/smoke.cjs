@@ -13,7 +13,7 @@ function check(cond, msg) {
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -135,7 +135,7 @@ function check(cond, msg) {
   await page.screenshot({ path: `${OUT}/07-antropometria.png`, fullPage: true });
 
   // Módulo pendiente es honesto
-  await page.goto(`${BASE}/informes`);
+  await page.goto(`${BASE}/facturacion`);
   check(await page.isVisible("text=todavía no está conectado"), "módulo pendiente sin simulación");
 
   // Agenda
@@ -234,6 +234,10 @@ function check(cond, msg) {
   check(true, "plan aprobado y bloqueado");
   await page.click("button:has-text('Lista de la compra')");
   check(await page.isVisible("text=Copos de avena"), "lista de la compra generada");
+  await page.click("button:has-text('PDF')");
+  const [pdfDl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click("button:has-text('Descargar PDF')")]);
+  const pdfPath = await pdfDl.path();
+  check(fs.readFileSync(pdfPath).subarray(0, 5).toString() === "%PDF-", "PDF del plan generado y descargado");
   await page.goto(planUrl);
   await page.click("button:has-text('Crear nueva versión')");
   await page.waitForURL("**version=1", { waitUntil: "commit" });
@@ -301,6 +305,10 @@ function check(cond, msg) {
   await page.waitForSelector("text=Requiere tu atención");
   check(await page.isVisible("text=Ha pedido cambios en sus alergias o gustos"), "el inicio avisa de las solicitudes de los pacientes");
   check(await page.isVisible("text=Ha registrado una medición"), "el inicio avisa de las mediciones del paciente");
+  await page.click("li:has-text('Ha registrado una medición') >> button:has-text('Revisado')");
+  await page.waitForTimeout(800);
+  await page.reload({ waitUntil: "networkidle" });
+  check(!(await page.isVisible("text=Ha registrado una medición")), "el aviso desaparece al marcarlo como revisado");
   await page.goto(`${BASE}/pacientes?q=Lucía`);
   await page.click("tbody tr a[href^='/pacientes/']");
   await page.waitForSelector("text=Pendiente de revisar");

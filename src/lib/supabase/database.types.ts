@@ -79,14 +79,14 @@ isOneToOne: false
                   ]
                 },"consents": {
                   Row: {
-                    "clinic_id": string,"consent_type": string,"granted": boolean,"id": string,"notes": string | null,"patient_id": string,"recorded_at": string,"recorded_by": string | null,"version": string
+                    "acknowledged_at": string | null,"clinic_id": string,"consent_type": string,"granted": boolean,"id": string,"notes": string | null,"patient_id": string,"recorded_at": string,"recorded_by": string | null,"version": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "clinic_id": string,"consent_type": string,"granted": boolean,"id"?: string,"notes"?: string | null,"patient_id": string,"recorded_at"?: string,"recorded_by"?: string | null,"version": string
+                    "acknowledged_at"?: string | null,"clinic_id": string,"consent_type": string,"granted": boolean,"id"?: string,"notes"?: string | null,"patient_id": string,"recorded_at"?: string,"recorded_by"?: string | null,"version": string
                   }
                   Update: {
-                    "clinic_id"?: string,"consent_type"?: string,"granted"?: boolean,"id"?: string,"notes"?: string | null,"patient_id"?: string,"recorded_at"?: string,"recorded_by"?: string | null,"version"?: string
+                    "acknowledged_at"?: string | null,"clinic_id"?: string,"consent_type"?: string,"granted"?: boolean,"id"?: string,"notes"?: string | null,"patient_id"?: string,"recorded_at"?: string,"recorded_by"?: string | null,"version"?: string
                   }
                   Relationships: [
                     {
@@ -331,14 +331,14 @@ isOneToOne: false
                   ]
                 },"measurements": {
                   Row: {
-                    "bmi": number | null,"body_fat_pct": number | null,"clinic_id": string,"created_at": string,"created_by": string | null,"height_cm": number | null,"hip_cm": number | null,"id": string,"measured_at": string,"muscle_mass_kg": number | null,"notes": string | null,"other_perimeters": NonNullable<Json>,"patient_id": string,"source": Database["public"]['Enums']["measurement_source"],"waist_cm": number | null,"weight_kg": number | null
+                    "bmi": number | null,"body_fat_pct": number | null,"clinic_id": string,"created_at": string,"created_by": string | null,"height_cm": number | null,"hip_cm": number | null,"id": string,"measured_at": string,"muscle_mass_kg": number | null,"notes": string | null,"other_perimeters": NonNullable<Json>,"patient_id": string,"reviewed_at": string | null,"source": Database["public"]['Enums']["measurement_source"],"waist_cm": number | null,"weight_kg": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bmi"?: never,"body_fat_pct"?: number | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"height_cm"?: number | null,"hip_cm"?: number | null,"id"?: string,"measured_at"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"other_perimeters"?: NonNullable<Json>,"patient_id": string,"source"?: Database["public"]['Enums']["measurement_source"],"waist_cm"?: number | null,"weight_kg"?: number | null
+                    "bmi"?: never,"body_fat_pct"?: number | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"height_cm"?: number | null,"hip_cm"?: number | null,"id"?: string,"measured_at"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"other_perimeters"?: NonNullable<Json>,"patient_id": string,"reviewed_at"?: string | null,"source"?: Database["public"]['Enums']["measurement_source"],"waist_cm"?: number | null,"weight_kg"?: number | null
                   }
                   Update: {
-                    "bmi"?: never,"body_fat_pct"?: number | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"height_cm"?: number | null,"hip_cm"?: number | null,"id"?: string,"measured_at"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"other_perimeters"?: NonNullable<Json>,"patient_id"?: string,"source"?: Database["public"]['Enums']["measurement_source"],"waist_cm"?: number | null,"weight_kg"?: number | null
+                    "bmi"?: never,"body_fat_pct"?: number | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"height_cm"?: number | null,"hip_cm"?: number | null,"id"?: string,"measured_at"?: string,"muscle_mass_kg"?: number | null,"notes"?: string | null,"other_perimeters"?: NonNullable<Json>,"patient_id"?: string,"reviewed_at"?: string | null,"source"?: Database["public"]['Enums']["measurement_source"],"waist_cm"?: number | null,"weight_kg"?: number | null
                   }
                   Relationships: [
                     {

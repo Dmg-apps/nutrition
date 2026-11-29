@@ -44,3 +44,15 @@ export async function updateMyName(_prev: ActionState, formData: FormData): Prom
   revalidatePath("/", "layout");
   return { ok: true, message: "Nombre actualizado." };
 }
+
+export async function setClinicLogo(path: string | null): Promise<ActionState> {
+  const user = await requireNutritionist();
+  if (path !== null && !new RegExp(`^${user.clinicId}/logo-\\d+\\.(png|jpg)$`).test(path)) return { ok: false, message: "Archivo no válido." };
+  const supabase = await createClient();
+  const { data: clinic } = await supabase.from("clinics").select("logo_path").eq("id", user.clinicId).single();
+  const { error } = await supabase.from("clinics").update({ logo_path: path }).eq("id", user.clinicId);
+  if (error) return { ok: false, message: "No se pudo guardar el logo." };
+  if (clinic?.logo_path && clinic.logo_path !== path) await supabase.storage.from("clinic-assets").remove([clinic.logo_path]);
+  revalidatePath("/configuracion");
+  return { ok: true, message: path ? "Logo actualizado." : "Logo eliminado." };
+}

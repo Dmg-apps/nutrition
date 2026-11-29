@@ -9,6 +9,8 @@ import { FlashToast } from "@/components/patients/flash-toast";
 import { MeasurementForm } from "@/components/patients/measurement-form";
 import { NoteForm } from "@/components/patients/note-form";
 import { PatientActions } from "@/components/patients/patient-actions";
+import { EvolutionPdfButton } from "@/components/pdf/pdf-download";
+import { buildEvolutionData, getBranding } from "@/lib/pdf/data";
 import { PortalSettings } from "@/components/patients/portal-settings";
 import { PreferencesReview } from "@/components/patients/preferences-review";
 import { RequirementsCalculator, type CalculatorPatient } from "@/components/patients/requirements-calculator";
@@ -87,6 +89,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .gte("starts_at", new Date().toISOString())
     .order("starts_at")
     .limit(3);
+  const evolutionPdf = tab === "antropometria" ? await buildEvolutionData(supabase, id, await getBranding(supabase)) : null;
   const age = ageInYears(patient.birth_date);
   const fh = patient.female_health as Partial<FemaleHealth>;
   const mh = patient.male_health as Partial<MaleHealth>;
@@ -373,7 +376,10 @@ export default async function PatientPage({ params, searchParams }: Params) {
             <EmptyState icon={Ruler} title="Sin mediciones" description="Registra la primera medición para ver la evolución." />
           ) : (
             <>
-              <HistoryFilters patientId={patient.id} periodo={periodo} origen={origen} count={filteredMs.length} total={ms.length} />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <HistoryFilters patientId={patient.id} periodo={periodo} origen={origen} count={filteredMs.length} total={ms.length} />
+                {evolutionPdf && <EvolutionPdfButton data={evolutionPdf} />}
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <MetricChart title="Peso" unit="kg" data={series(filteredMs, "weight_kg")} />
                 <MetricChart title="IMC" unit="" data={series(filteredMs, "bmi")} />

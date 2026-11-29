@@ -7,6 +7,7 @@ import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ClinicForm } from "./clinic-form";
 import { NameForm } from "./name-form";
+import { LogoUpload } from "./logo-upload";
 import { GoogleCalendarCard } from "./google-card";
 import { FlashToast } from "@/components/patients/flash-toast";
 import { googleConfig } from "@/lib/google/calendar";
@@ -27,6 +28,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const { data: clinic } = await supabase.from("clinics").select("*").eq("id", user.clinicId).single();
   const { data: gconn } = await supabase.rpc("my_google_connection");
+  const logoSigned = clinic?.logo_path ? (await supabase.storage.from("clinic-assets").createSignedUrl(clinic.logo_path, 600)).data?.signedUrl ?? null : null;
 
   return (
     <>
@@ -43,7 +45,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <CardTitle>Datos de la consulta</CardTitle>
             <CardDescription>Se usarán en informes, PDF y facturas.</CardDescription>
           </CardHeader>
-          <CardContent>{clinic && <ClinicForm clinic={clinic} />}</CardContent>
+          <CardContent className="grid gap-6">
+            <LogoUpload clinicId={user.clinicId} logoUrl={logoSigned} />
+            {clinic && <ClinicForm clinic={clinic} />}
+          </CardContent>
         </Card>
         <Card>
           <CardHeader>

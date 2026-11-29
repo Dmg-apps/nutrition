@@ -2,7 +2,7 @@ import { ArrowUpRight, CalendarDays, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MonthlyBars } from "@/components/charts/bar-chart";
-import { Badge } from "@/components/ui/badge";
+import { AttentionList, type AttentionItem } from "@/components/dashboard/attention-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, PageHeader, StatStrip } from "@/components/ui/misc";
@@ -52,61 +52,59 @@ export default async function DashboardPage() {
       .order("starts_at")
       .limit(50),
   ]);
-  // Lo que los pacientes han hecho desde su portal y requiere revisión
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  // Lo que los pacientes han hecho desde su portal y aún no se ha revisado
   const [{ data: prefRows }, { data: consentRows }, { data: selfMeasures }] = await Promise.all([
     supabase.from("patient_preferences").select("patient_id, updated_at, reviewed_at, patient:patients(first_name, last_name)"),
     supabase
       .from("consents")
-      .select("patient_id, consent_type, granted, recorded_at, notes, patient:patients(first_name, last_name)")
-      .gte("recorded_at", thirtyDaysAgo)
-      .order("recorded_at", { ascending: false }),
+      .select("id, patient_id, consent_type, granted, recorded_at, notes, acknowledged_at, patient:patients(first_name, last_name)")
+      .is("acknowledged_at", null)
+      .eq("granted", false)
+      .ilike("notes", "%paciente%")
+      .order("recorded_at", { ascending: false })
+      .limit(30),
     supabase
       .from("measurements")
       .select("id, patient_id, measured_at, weight_kg, patient:patients(first_name, last_name)")
       .eq("source", "patient")
-      .gte("measured_at", sevenDaysAgo)
+      .is("reviewed_at", null)
       .order("measured_at", { ascending: false })
-      .limit(20),
+      .limit(30),
   ]);
   type Who = { first_name: string; last_name: string } | null;
-  const attention: Array<{ key: string; href: string; who: string; what: string; when: string; tone: "warning" | "danger" | "info" }> = [];
+  const name = (w: Who) => (w ? `${w.first_name} ${w.last_name}` : "Paciente");
+  const attention: AttentionItem[] = [];
   for (const r of prefRows ?? []) {
     if (!r.reviewed_at || r.reviewed_at < r.updated_at) {
-      const w = r.patient as unknown as Who;
-      attention.push({ key: `p-${r.patient_id}`, href: `/pacientes/${r.patient_id}`, who: w ? `${w.first_name} ${w.last_name}` : "Paciente", what: "Ha pedido cambios en sus alergias o gustos", when: r.updated_at, tone: "warning" });
+      attention.push({ key: `p-${r.patient_id}`, kind: "preferences", id: r.patient_id, href: `/pacientes/${r.patient_id}`, who: name(r.patient as unknown as Who), what: "Ha pedido cambios en sus alergias o gustos", when: r.updated_at, tone: "warning" });
     }
   }
-  const seenConsent = new Set<string>();
   for (const c of consentRows ?? []) {
-    const k = `${c.patient_id}-${c.consent_type}`;
-    if (seenConsent.has(k)) continue;
-    seenConsent.add(k);
-    if (!c.granted && c.notes?.includes("paciente")) {
-      const w = c.patient as unknown as Who;
-      attention.push({
-        key: `c-${k}`,
-        href: `/pacientes/${c.patient_id}?tab=privacidad`,
-        who: w ? `${w.first_name} ${w.last_name}` : "Paciente",
-        what: c.consent_type === "tratamiento_datos" ? "Ha retirado el consentimiento de tratamiento de datos" : "Ha retirado el consentimiento de comunicaciones",
-        when: c.recorded_at,
-        tone: "danger",
-      });
-    }
+    attention.push({
+      key: `c-${c.id}`,
+      kind: "consent",
+      id: c.id,
+      href: `/pacientes/${c.patient_id}?tab=privacidad`,
+      who: name(c.patient as unknown as Who),
+      what: c.consent_type === "tratamiento_datos" ? "Ha retirado el consentimiento de tratamiento de datos" : "Ha retirado el consentimiento de comunicaciones",
+      when: c.recorded_at,
+      tone: "danger",
+    });
   }
   for (const m of selfMeasures ?? []) {
-    const w = m.patient as unknown as Who;
     attention.push({
       key: `m-${m.id}`,
+      kind: "measurement",
+      id: m.id,
       href: `/pacientes/${m.patient_id}?tab=antropometria&origen=paciente`,
-      who: w ? `${w.first_name} ${w.last_name}` : "Paciente",
+      who: name(m.patient as unknown as Who),
       what: `Ha registrado una medición${m.weight_kg != null ? ` (${String(m.weight_kg).replace(".", ",")} kg)` : ""}`,
       when: m.measured_at,
       tone: "info",
     });
   }
-  attention.sort((a, b) => (a.tone === b.tone ? b.when.localeCompare(a.when) : a.tone === "danger" ? -1 : b.tone === "danger" ? 1 : a.tone === "warning" ? -1 : 1));
+  const rank = { danger: 0, warning: 1, info: 2 } as const;
+  attention.sort((a, b) => rank[a.tone] - rank[b.tone] || b.when.localeCompare(a.when));
 
   const appts = (upcoming ?? []).map((a) => ({ ...a, local: zonedParts(a.starts_at, tz), patient: a.patient as unknown as { first_name: string; last_name: string } | null }));
   const todayCount = appts.filter((a) => a.local.date === todayLocal).length;
@@ -164,33 +162,7 @@ export default async function DashboardPage() {
         ]}
       />
 
-      {attention.length > 0 && (
-        <Card className="mb-6 border-warning-700/25">
-          <CardHeader className="flex-row items-center justify-between">
-            <div>
-              <CardTitle>Requiere tu atención</CardTitle>
-              <CardDescription>Acciones de tus pacientes desde su portal</CardDescription>
-            </div>
-            <Badge tone="warning">{attention.length}</Badge>
-          </CardHeader>
-          <ul className="divide-y divide-sand-200">
-            {attention.slice(0, 8).map((a) => (
-              <li key={a.key}>
-                <Link href={a.href} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-sand-50">
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${a.tone === "danger" ? "bg-danger-600" : a.tone === "warning" ? "bg-warning-700" : "bg-info-700"}`}
-                    aria-hidden
-                  />
-                  <span className="font-medium">{a.who}</span>
-                  <span className="flex-1 truncate text-ink-soft">{a.what}</span>
-                  <span className="tabular text-xs text-ink-muted">{formatDate(a.when)}</span>
-                  <ArrowUpRight className="size-3.5 text-ink-faint" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <AttentionList items={attention} />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">

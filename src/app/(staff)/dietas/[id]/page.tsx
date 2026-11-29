@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import type { FoodHit } from "@/app/actions/recipes";
 import { PlanEditor, type EditorMeal, type Recs, type RecipeOption } from "@/components/diets/plan-editor";
 import { PlanMetaForm } from "@/components/diets/plan-meta-form";
+import { PlanPdfButton } from "@/components/pdf/pdf-download";
+import { buildPlanPdfData, getBranding } from "@/lib/pdf/data";
 import { FlashToast } from "@/components/patients/flash-toast";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/misc";
@@ -39,6 +41,12 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
     .order("name");
   const recipes = (recipeRows ?? []) as unknown as Array<RecipeOption & { recipe_ingredients: RecipeOption["ingredients"] }>;
 
+  const branding = await getBranding(supabase);
+  const pdfData = buildPlanPdfData(
+    plan as never,
+    plan.patient ? `${(plan.patient as { first_name: string }).first_name} ${(plan.patient as { last_name: string }).last_name}` : "",
+    branding,
+  );
   const meals: EditorMeal[] = [...plan.diet_plan_meals]
     .sort((a, b) => a.day_index - b.day_index || a.position - b.position)
     .map((m) => ({
@@ -95,7 +103,10 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
             {plan.approved_at && ` · aprobado el ${formatDate(plan.approved_at)}`}
           </p>
         </div>
-        {plan.status === "borrador" && <PlanMetaForm planId={plan.id} title={plan.title} startDate={plan.start_date ?? ""} />}
+        <div className="flex flex-wrap items-center gap-2">
+          {plan.status === "borrador" && <PlanMetaForm planId={plan.id} title={plan.title} startDate={plan.start_date ?? ""} />}
+          <PlanPdfButton data={pdfData} />
+        </div>
       </div>
 
       {targets && (

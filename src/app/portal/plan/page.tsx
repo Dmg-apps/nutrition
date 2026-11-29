@@ -8,6 +8,8 @@ import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
 import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
 import { labelOf } from "@/lib/patients/constants";
 import { createClient } from "@/lib/supabase/server";
+import { PlanPdfButton } from "@/components/pdf/pdf-download";
+import { buildPlanPdfData, getBranding } from "@/lib/pdf/data";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mi plan" };
@@ -21,13 +23,13 @@ interface Recs {
 }
 
 export default async function PortalPlanPage({ searchParams }: { searchParams: Promise<{ dia?: string; vista?: string }> }) {
-  await requirePatient();
+  const user = await requirePatient();
   const sp = await searchParams;
   const supabase = await createClient();
   // RLS: solo planes aprobados del propio paciente.
   const { data: plan } = await supabase
     .from("diet_plans")
-    .select("id, title, days, start_date, approved_at, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category)))")
+    .select("id, title, days, start_date, approved_at, created_at, requirements, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category, kcal, protein_g, carbs_g, fat_g)))")
     .eq("status", "aprobado")
     .order("approved_at", { ascending: false })
     .limit(1)
@@ -41,6 +43,7 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
     );
   }
 
+  const pdfData = buildPlanPdfData(plan as never, user.fullName, await getBranding(supabase));
   const meals = [...plan.diet_plan_meals].sort((a, b) => a.day_index - b.day_index || a.position - b.position);
   const view = sp.vista === "compra" || sp.vista === "consejos" ? sp.vista : "menu";
   const day = Math.min(plan.days - 1, Math.max(0, Number(sp.dia ?? 0) || 0));
@@ -52,12 +55,15 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
 
   return (
     <div className="grid gap-5">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h1 className="text-xl font-semibold tracking-[-0.015em]">{plan.title}</h1>
         <p className="mt-1 text-[13px] text-ink-muted">
           {plan.days} {plan.days === 1 ? "día" : "días"}
           {plan.start_date && ` · desde ${formatDate(plan.start_date)}`} · aprobado por tu nutricionista el {formatDate(plan.approved_at)}
         </p>
+        </div>
+        <PlanPdfButton data={pdfData} />
       </div>
       <nav className="flex gap-4 overflow-x-auto border-b border-sand-200">
         <a href="/portal/plan" className={tab(view === "menu")}>

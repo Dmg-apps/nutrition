@@ -72,8 +72,9 @@ npm run test:e2e        # prueba de humo con navegador real
 | Generador de dietas con IA (Gemini) + editor, aprobación, versiones, portal y lista de la compra | ✅ (IA gratuita: solo datos ficticios) |
 | Analíticas con IA: subida privada, transcripción, estado determinista, confirmación e interpretación separada | ✅ (IA gratuita: solo documentos ficticios) |
 | Agenda y recordatorios (Edge Function + pg_cron) | ✅ (falta `SMTP_PASS` en Supabase para enviar) |
-| Facturación Verifactu y cobros | ⏳ |
-| Informes PDF | ⏳ |
+| Google Calendar + Meet en citas (OAuth, token cifrado) | ✅ (pendiente `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) |
+| Facturación Verifactu y cobros | ⏳ (pendiente por decisión: última fase) |
+| Informes PDF (plan, menú, lista de la compra, recomendaciones, evolución) con logo, generados en el navegador | ✅ |
 
 ## Base de alimentos
 

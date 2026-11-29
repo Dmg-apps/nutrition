@@ -40,7 +40,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     label: "Gestión",
     items: [
       { href: "/facturacion", label: "Facturación", icon: Receipt, soon: true },
-      { href: "/informes", label: "Informes", icon: FileText, soon: true },
+      { href: "/informes", label: "Informes", icon: FileText },
     ],
   },
 ];
