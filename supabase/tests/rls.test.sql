@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(32);
+select plan(38);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -157,6 +157,33 @@ reset role;
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from public.recipes), 0, 'el paciente no ve el recetario');
 select is((select count(*)::int from public.foods), 0, 'el paciente no ve la base de alimentos');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Agenda
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+insert into public.appointments (patient_id, starts_at, duration_min, notes)
+values ('20000000-0000-0000-0000-0000000000a1', '2030-01-10 10:00+01', 45, 'Nota interna de cita');
+select is((select ends_at from public.appointments where notes = 'Nota interna de cita'),
+  '2030-01-10 10:45+01'::timestamptz, 'fin de la cita calculado por el servidor');
+select throws_ok($$ insert into public.appointments (patient_id, starts_at, duration_min)
+  values ('20000000-0000-0000-0000-0000000000a2', '2030-01-10 10:30+01', 30) $$,
+  '23P01', null, 'no se pueden solapar dos citas activas');
+update public.appointments set status = 'cancelada' where notes = 'Nota interna de cita';
+insert into public.appointments (patient_id, starts_at, duration_min, notes)
+values ('20000000-0000-0000-0000-0000000000a2', '2030-01-10 10:30+01', 30, 'Tras cancelar');
+select is((select count(*)::int from public.appointments where notes = 'Tras cancelar'), 1,
+  'una cita cancelada libera el hueco');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select is((select count(*)::int from public.appointments), 0, 'Nutri B no ve la agenda de A');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.appointments), 0, 'el paciente no lee la tabla de citas (ni sus notas)');
+select is((select count(*)::int from public.portal_appointments()), 1, 'el paciente ve sus citas por el portal, sin notas');
 reset role;
 
 select * from finish();

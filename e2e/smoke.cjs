@@ -135,8 +135,29 @@ function check(cond, msg) {
   await page.screenshot({ path: `${OUT}/07-antropometria.png`, fullPage: true });
 
   // Módulo pendiente es honesto
-  await page.goto(`${BASE}/agenda`);
+  await page.goto(`${BASE}/analiticas`);
   check(await page.isVisible("text=todavía no está conectado"), "módulo pendiente sin simulación");
+
+  // Agenda
+  await page.goto(`${BASE}/agenda/nueva?fecha=2030-03-12&hora=10:00`);
+  await page.selectOption("#a_patient", { label: "López Ejemplo, Javier" });
+  await page.click("button:has-text('Crear cita')");
+  await page.waitForURL("**/agenda?vista=semana&fecha=2030-03-12**", { waitUntil: "commit" });
+  await page.waitForSelector("a[href^='/agenda/'] >> text=Javier López Ejemplo");
+  check(true, "cita creada y visible en la semana");
+  await page.goto(`${BASE}/agenda/nueva?fecha=2030-03-12&hora=10:15`);
+  await page.selectOption("#a_patient", { label: "Ruiz Inventada, Carmen" });
+  await page.click("button:has-text('Crear cita')");
+  await page.waitForSelector("text=Ya hay otra cita en ese horario");
+  check(true, "la agenda impide solapar citas");
+  await page.goto(`${BASE}/agenda?vista=semana&fecha=2030-03-12`);
+  await page.click("a[href^='/agenda/'] >> text=Javier López Ejemplo");
+  await page.waitForSelector("text=Recordatorio");
+  await page.click("button:has-text('Confirmar')");
+  await page.waitForSelector("text=Cita confirmada");
+  check(true, "cita confirmada");
+  await page.goto(`${BASE}/agenda?vista=mes&fecha=2030-03-12`);
+  check((await page.locator("a[href^='/agenda/'] >> text=Javier").count()) >= 1, "vista mensual");
 
   // Recetario
   await page.goto(`${BASE}/recetario`);

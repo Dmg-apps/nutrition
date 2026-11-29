@@ -61,6 +61,14 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .order("measured_at", { ascending: true })
     .order("created_at", { ascending: true });
 
+  const { data: upcomingAppts } = await supabase
+    .from("appointments")
+    .select("id, starts_at, status, kind")
+    .eq("patient_id", id)
+    .neq("status", "cancelada")
+    .gte("starts_at", new Date().toISOString())
+    .order("starts_at")
+    .limit(3);
   const age = ageInYears(patient.birth_date);
   const fh = patient.female_health as Partial<FemaleHealth>;
   const mh = patient.male_health as Partial<MaleHealth>;
@@ -216,6 +224,28 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 <Property label="Teléfono">{patient.phone}</Property>
                 <Property label="Alta">{formatDate(patient.created_at)}</Property>
               </PropertyList>
+            </div>
+            <div className="border-t border-sand-200 pt-6">
+              <div className="mb-3 flex items-baseline justify-between">
+                <p className="text-xs font-medium text-ink-muted">Próximas citas</p>
+                <Link href={`/agenda/nueva?paciente=${patient.id}`} className="text-[11px] font-medium text-ink-muted hover:text-ink">
+                  + Nueva cita
+                </Link>
+              </div>
+              {upcomingAppts?.length ? (
+                <ul className="grid gap-1.5 text-[13px]">
+                  {upcomingAppts.map((a) => (
+                    <li key={a.id}>
+                      <Link href={`/agenda/${a.id}`} className="flex justify-between gap-2 hover:underline">
+                        <span>{new Date(a.starts_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                        <span className="text-xs text-ink-muted">{a.status === "confirmada" ? "Confirmada" : "Pendiente"}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-ink-faint">Sin citas programadas.</p>
+              )}
             </div>
             <div className="border-t border-sand-200 pt-6">
               <div className="mb-3 flex items-baseline justify-between">

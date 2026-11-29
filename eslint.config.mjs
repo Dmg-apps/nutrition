@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "e2e/**",
+    "supabase/functions/**",
     "src/lib/supabase/database.types.ts",
   ]),
 ]);

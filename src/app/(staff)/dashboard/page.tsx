@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, Receipt, Sparkles, UserPlus, Users } from "lucide-react";
+import { ArrowUpRight, CalendarDays, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MonthlyBars } from "@/components/charts/bar-chart";
@@ -8,6 +8,9 @@ import { EmptyState, PageHeader, StatStrip } from "@/components/ui/misc";
 import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, initials } from "@/lib/utils";
+import { STATUS_OPTIONS } from "@/lib/agenda/constants";
+import { addDays, DEFAULT_TZ, formatLongDate, todayIn, zonedParts, zonedToUtc } from "@/lib/agenda/time";
+import { labelOf } from "@/lib/patients/constants";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -25,7 +28,10 @@ export default async function DashboardPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-  const [{ data: patients }, { data: recentMeasurements }] = await Promise.all([
+  const { data: clinic } = await supabase.from("clinics").select("timezone").eq("id", user.clinicId).single();
+  const tz = clinic?.timezone ?? DEFAULT_TZ;
+  const todayLocal = todayIn(tz);
+  const [{ data: patients }, { data: recentMeasurements }, { data: upcoming }] = await Promise.all([
     supabase
       .from("patients")
       .select("id, first_name, last_name, created_at, measurements(measured_at)")
@@ -36,7 +42,17 @@ export default async function DashboardPage() {
       .from("measurements")
       .select("measured_at")
       .gte("measured_at", sixMonthsAgo.toISOString().slice(0, 10)),
+    supabase
+      .from("appointments")
+      .select("id, starts_at, status, patient:patients(first_name, last_name)")
+      .neq("status", "cancelada")
+      .gte("starts_at", zonedToUtc(todayLocal, "00:00", tz).toISOString())
+      .lt("starts_at", zonedToUtc(addDays(todayLocal, 14), "00:00", tz).toISOString())
+      .order("starts_at")
+      .limit(50),
   ]);
+  const appts = (upcoming ?? []).map((a) => ({ ...a, local: zonedParts(a.starts_at, tz), patient: a.patient as unknown as { first_name: string; last_name: string } | null }));
+  const todayCount = appts.filter((a) => a.local.date === todayLocal).length;
 
   const list = patients ?? [];
   const newThisMonth = list.filter((p) => new Date(p.created_at) >= monthStart).length;
@@ -87,7 +103,7 @@ export default async function DashboardPage() {
           { label: "Pacientes activos", value: list.length },
           { label: "Nuevos este mes", value: newThisMonth },
           { label: "Necesitan seguimiento", value: needFollowUp.length, hint: `Sin medición en ${FOLLOW_UP_DAYS} días` },
-          { label: "Consultas hoy", value: "—", hint: "Disponible con la Agenda", muted: true },
+          { label: "Consultas hoy", value: todayCount, hint: todayCount ? `Próxima a las ${appts.find((a) => a.local.date === todayLocal && new Date(a.starts_at) > now)?.local.time ?? "—"}` : "Sin citas hoy" },
         ]}
       />
 
@@ -127,26 +143,34 @@ export default async function DashboardPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Próximamente en tu panel</CardTitle>
-            <CardDescription>Se activarán con sus módulos</CardDescription>
+          <CardHeader className="flex-row items-center justify-between">
+            <div>
+              <CardTitle>Próximas citas</CardTitle>
+              <CardDescription>Próximos 14 días</CardDescription>
+            </div>
+            <Link href="/agenda" className="text-xs font-medium text-ink-muted hover:text-ink">
+              Ver agenda
+            </Link>
           </CardHeader>
-          <ul className="divide-y divide-sand-200 text-[13px]">
-            {[
-              [CalendarDays, "Próximas citas", "Agenda"],
-              [Receipt, "Ingresos del mes y pagos pendientes", "Facturación"],
-              [Sparkles, "Planes pendientes de aprobar", "Generador de dietas"],
-            ].map(([Icon, label, module]) => {
-              const I = Icon as typeof Users;
-              return (
-                <li key={label as string} className="flex items-center gap-3 px-4 py-3 text-ink-muted">
-                  <I className="size-4 text-ink-faint" aria-hidden />
-                  <span className="flex-1">{label as string}</span>
-                  <span className="text-[11px] text-ink-faint">{module as string}</span>
+          {appts.length === 0 ? (
+            <EmptyState icon={CalendarDays} title="Sin citas próximas" action={<Button variant="outline" size="sm" asChild><Link href="/agenda/nueva">Nueva cita</Link></Button>} />
+          ) : (
+            <ul className="divide-y divide-sand-200 text-[13px]">
+              {appts.slice(0, 6).map((a) => (
+                <li key={a.id}>
+                  <Link href={`/agenda/${a.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-sand-50">
+                    <span className="tabular w-24 shrink-0 text-xs text-ink-muted">
+                      {a.local.date === todayLocal ? "Hoy" : formatLongDate(a.starts_at, tz).split(",")[0]} {a.local.time}
+                    </span>
+                    <span className="flex-1 truncate font-medium">
+                      {a.patient ? `${a.patient.first_name} ${a.patient.last_name}` : "—"}
+                    </span>
+                    <span className="text-[11px] text-ink-faint">{labelOf(STATUS_OPTIONS, a.status)}</span>
+                  </Link>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card className="lg:col-span-3">

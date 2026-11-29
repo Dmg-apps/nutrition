@@ -23,7 +23,33 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "appointments": {
+                  Row: {
+                    "cancelled_reason": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"duration_min": number,"ends_at": string,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string | null,"mode": Database["public"]['Enums']["appointment_mode"],"notes": string | null,"patient_id": string,"reminder_channel": string | null,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_reason"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at": string,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id": string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "cancelled_reason"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id"?: string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "appointments_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "appointments_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor_id": string | null,"changed_fields": (string)[] | null,"clinic_id": string | null,"created_at": string,"id": number,"record_id": string | null,"table_name": string
                   }
@@ -39,14 +65,14 @@ export type Database = {
                   ]
                 },"clinics": {
                   Row: {
-                    "address": string | null,"created_at": string,"email": string | null,"id": string,"logo_path": string | null,"name": string,"phone": string | null,"professional_id": string | null,"professional_name": string | null,"tax_id": string | null,"updated_at": string
+                    "address": string | null,"created_at": string,"email": string | null,"id": string,"logo_path": string | null,"name": string,"phone": string | null,"professional_id": string | null,"professional_name": string | null,"tax_id": string | null,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"phone"?: string | null,"professional_id"?: string | null,"professional_name"?: string | null,"tax_id"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"phone"?: string | null,"professional_id"?: string | null,"professional_name"?: string | null,"tax_id"?: string | null,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"phone"?: string | null,"professional_id"?: string | null,"professional_name"?: string | null,"tax_id"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"phone"?: string | null,"professional_id"?: string | null,"professional_name"?: string | null,"tax_id"?: string | null,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -247,12 +273,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "save_recipe":
+            "portal_appointments":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"]
+            }[]
+                           },
+"save_recipe":
 { Args: { "p_id"?: string,"p_ingredients": Json,"p_recipe": Json }; Returns: string
                            }
           }
           Enums: {
-            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","biological_sex": "female"|"male","food_origin": "vegetal"|"lacteo"|"huevo"|"pescado"|"marisco"|"carne"|"miel","measurement_source": "nutritionist"|"patient"
+            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","appointment_kind": "primera"|"seguimiento"|"revision"|"otra","appointment_mode": "presencial"|"online"|"telefono","appointment_status": "pendiente"|"confirmada"|"cancelada"|"completada","biological_sex": "female"|"male","food_origin": "vegetal"|"lacteo"|"huevo"|"pescado"|"marisco"|"carne"|"miel","measurement_source": "nutritionist"|"patient"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -372,7 +403,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"biological_sex": ["female", "male"],"food_origin": ["vegetal", "lacteo", "huevo", "pescado", "marisco", "carne", "miel"],"measurement_source": ["nutritionist", "patient"]
+            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"appointment_kind": ["primera", "seguimiento", "revision", "otra"],"appointment_mode": ["presencial", "online", "telefono"],"appointment_status": ["pendiente", "confirmada", "cancelada", "completada"],"biological_sex": ["female", "male"],"food_origin": ["vegetal", "lacteo", "huevo", "pescado", "marisco", "carne", "miel"],"measurement_source": ["nutritionist", "patient"]
           }
         }
 } as const

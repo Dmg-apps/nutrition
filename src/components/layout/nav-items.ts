@@ -25,7 +25,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { href: "/dashboard", label: "Inicio", icon: Home },
       { href: "/pacientes", label: "Pacientes", icon: Users },
-      { href: "/agenda", label: "Agenda", icon: CalendarDays, soon: true },
+      { href: "/agenda", label: "Agenda", icon: CalendarDays },
     ],
   },
   {

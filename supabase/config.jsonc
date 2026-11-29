@@ -498,4 +498,11 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
   }
+,
+  "functions": {
+    "send-reminders": {
+      // Autenticación propia mediante x-cron-secret (la invoca pg_cron).
+      "verify_jwt": false
+    }
+  }
 }

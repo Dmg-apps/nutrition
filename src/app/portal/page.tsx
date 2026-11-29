@@ -21,6 +21,9 @@ export default async function PortalPage() {
     .select("id, measured_at, weight_kg, waist_cm, bmi, body_fat_pct, source")
     .order("measured_at", { ascending: true });
 
+  const { data: myAppts } = await supabase.rpc("portal_appointments");
+  const nextAppts = (myAppts ?? []).filter((a) => a.status !== "cancelada" && new Date(a.starts_at) > new Date()).slice(0, 3);
+
   if (!me) {
     return <Alert tone="warning" title="Ficha no encontrada">Contacta con tu nutricionista.</Alert>;
   }
@@ -44,6 +47,31 @@ export default async function PortalPage() {
           ))}
         </div>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mis próximas citas</CardTitle>
+        </CardHeader>
+        <CardContent className="text-[13px]">
+          {nextAppts.length === 0 ? (
+            <p className="text-ink-muted">No tienes citas programadas.</p>
+          ) : (
+            <ul className="grid gap-2">
+              {nextAppts.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium capitalize">
+                    {new Date(a.starts_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    {a.mode === "online" ? "Online" : a.mode === "telefono" ? "Por teléfono" : "Presencial"} · {a.duration_min} min
+                    {a.location ? ` · ${a.location}` : ""} · {a.status === "confirmada" ? "Confirmada" : "Pendiente de confirmar"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
