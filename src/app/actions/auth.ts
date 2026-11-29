@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSessionUser, homeFor } from "@/lib/auth";
+import { isEmailAuthorizedForSignup, isNutritionistSignupEnabled } from "@/lib/signup";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { fieldErrorsFrom, passwordSchema, type ActionState } from "@/lib/validation";
@@ -71,4 +73,57 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+const registerSchema = z
+  .object({
+    full_name: z.string().trim().min(2, "Introduce tu nombre").max(160),
+    clinic_name: z.string().trim().min(2, "Introduce el nombre de tu consulta").max(120),
+    email: z.email("Introduce un correo válido").trim().toLowerCase(),
+    password: passwordSchema,
+    confirm: z.string(),
+    terms: z.literal("on", { error: "Debes aceptar las condiciones para continuar" }),
+  })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Las contraseñas no coinciden" });
+
+/**
+ * Alta de la cuenta de profesional + su consulta. Solo para correos
+ * autorizados expresamente (ver src/lib/signup.ts).
+ */
+export async function registerNutritionist(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!isNutritionistSignupEnabled()) {
+    return { ok: false, message: "El registro de nuevas cuentas no está disponible." };
+  }
+  const parsed = registerSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { ok: false, message: "Revisa los campos marcados.", fieldErrors: fieldErrorsFrom(parsed.error) };
+  const { email, password, full_name, clinic_name } = parsed.data;
+  if (!isEmailAuthorizedForSignup(email)) {
+    return { ok: false, message: "Este correo no está autorizado para crear una cuenta. El acceso es solo por invitación." };
+  }
+
+  const admin = createAdminClient();
+  const { data: created, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !created.user) {
+    return {
+      ok: false,
+      message: error?.code === "email_exists" ? "Ya existe una cuenta con ese correo." : "No se pudo crear la cuenta. Inténtalo de nuevo.",
+    };
+  }
+  const { data: clinic, error: clinicError } = await admin
+    .from("clinics")
+    .insert({ name: clinic_name, professional_name: full_name, email })
+    .select("id")
+    .single();
+  const { error: profileError } = clinic
+    ? await admin.from("profiles").insert({ id: created.user.id, clinic_id: clinic.id, role: "nutritionist", full_name })
+    : { error: clinicError };
+  if (clinicError || profileError) {
+    if (clinic) await admin.from("clinics").delete().eq("id", clinic.id);
+    await admin.auth.admin.deleteUser(created.user.id);
+    return { ok: false, message: "No se pudo crear la consulta. Inténtalo de nuevo." };
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.signInWithPassword({ email, password });
+  redirect("/dashboard");
 }

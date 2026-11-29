@@ -23,7 +23,7 @@ Plataforma SaaS para la gestión de consultas de nutrición, con la inteligencia
 - **Dos roles**: `nutritionist` (gestiona su consulta) y `patient` (portal: solo ve sus datos, nunca las notas internas).
 - **Auditoría** de altas, cambios y bajas **sin copiar datos clínicos** (solo tabla, registro y nombres de campo).
 - **Consentimientos** versionados y **derecho de supresión** (borrado definitivo en cascada).
-- Registro público desactivado; pacientes solo por invitación. Contraseñas ≥ 10 caracteres con mayúscula, minúscula y número.
+- **Acceso solo por autorización**: el registro público está desactivado en Supabase. Los pacientes solo entran por invitación del profesional y los profesionales solo pueden registrarse si su correo figura en `NUTRITIONIST_SIGNUP_EMAILS` (secreto del Worker en Cloudflare); si está vacío, el registro no existe. Contraseñas ≥ 10 caracteres con mayúscula, minúscula y número.
 - Sin caché de servidor para páginas con datos de salud; cabeceras de seguridad (HSTS, X-Frame-Options, etc.).
 - La clave secreta de Supabase solo se usa en el servidor, para operaciones acotadas (invitar/vincular pacientes).
 - **La IA no calcula cifras nutricionales**: las calcula un motor determinista con fórmulas publicadas y tests (`src/lib/nutrition`).

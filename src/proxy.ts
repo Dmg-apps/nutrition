@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/recuperar", "/auth"];
+const PUBLIC_PATHS = ["/login", "/recuperar", "/registro", "/auth"];
 
 /**
  * Refresca la sesión de Supabase en cada petición y redirige a /login si no
