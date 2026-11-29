@@ -66,6 +66,12 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .order("measured_at", { ascending: true })
     .order("created_at", { ascending: true });
 
+  const { data: plans } = await supabase
+    .from("diet_plans")
+    .select("id, title, status, version, created_at")
+    .eq("patient_id", id)
+    .order("created_at", { ascending: false })
+    .limit(3);
   const { data: declaredPrefs } = await supabase.from("patient_preferences").select("*").eq("patient_id", id).maybeSingle();
   const { data: upcomingAppts } = await supabase
     .from("appointments")
@@ -239,6 +245,30 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 <Property label="Teléfono">{patient.phone}</Property>
                 <Property label="Alta">{formatDate(patient.created_at)}</Property>
               </PropertyList>
+            </div>
+            <div className="border-t border-sand-200 pt-6">
+              <div className="mb-3 flex items-baseline justify-between">
+                <p className="text-xs font-medium text-ink-muted">Planes nutricionales</p>
+                <Link href={`/dietas/nuevo?paciente=${patient.id}`} className="text-[11px] font-medium text-ink-muted hover:text-ink">
+                  + Nuevo plan
+                </Link>
+              </div>
+              {plans?.length ? (
+                <ul className="grid gap-1.5 text-[13px]">
+                  {plans.map((pl) => (
+                    <li key={pl.id}>
+                      <Link href={`/dietas/${pl.id}`} className="flex justify-between gap-2 hover:underline">
+                        <span className="truncate">
+                          {pl.title} <span className="text-ink-faint">v{pl.version}</span>
+                        </span>
+                        <span className="text-xs text-ink-muted">{pl.status === "aprobado" ? "Aprobado" : pl.status === "borrador" ? "Borrador" : "Archivado"}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-ink-faint">Sin planes todavía.</p>
+              )}
             </div>
             <div className="border-t border-sand-200 pt-6">
               <div className="mb-3 flex items-baseline justify-between">

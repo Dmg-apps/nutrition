@@ -316,7 +316,7 @@ function Macro({ label, value }: { label: string; value: number }) {
 }
 
 /** Buscador de alimentos con teclado (↑ ↓ ↵). */
-function FoodPicker({ onPick }: { onPick: (f: FoodHit) => void }) {
+export function FoodPicker({ onPick }: { onPick: (f: FoodHit) => void }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FoodHit[]>([]);
   const [open, setOpen] = useState(false);

@@ -69,9 +69,9 @@ npm run test:e2e        # prueba de humo con navegador real
 | Motor de requerimientos (Mifflin, Harris-Benedict, Katch-McArdle, embarazo, lactancia, deportistas) | ✅ |
 | Dashboard (pacientes, seguimiento, actividad) | ✅ parcial (citas e ingresos con sus módulos) |
 | Recetario + base de alimentos (USDA SR28, 177 alimentos en español + alimentos propios, fotos privadas) | ✅ |
-| Generador de dietas con IA | ⏳ |
+| Generador de dietas con IA (Gemini) + editor, aprobación, versiones, portal y lista de la compra | ✅ (IA gratuita: solo datos ficticios) |
 | Analíticas con IA | ⏳ (requiere IA de pago con región UE para pacientes reales) |
-| Agenda y recordatorios | ⏳ (requiere SMTP, p. ej. Resend) |
+| Agenda y recordatorios (Edge Function + pg_cron) | ✅ (falta `SMTP_PASS` en Supabase para enviar) |
 | Facturación Verifactu y cobros | ⏳ |
 | Informes PDF | ⏳ |
 
@@ -82,3 +82,13 @@ npm run test:e2e        # prueba de humo con navegador real
 - Los valores de las recetas no se almacenan: se calculan siempre a partir de los alimentos (`src/lib/nutrition/recipes.ts`).
 - Etiquetas calculadas (vegana, vegetariana, pescetariana, sin gluten, sin leche, alta en proteína ≥ 20 % kcal, alta en fibra ≥ 6 g/100 g según Reglamento CE 1924/2006).
 - Productos que no estén en el catálogo (p. ej. jamón curado español) se añaden como alimento propio; la app comprueba que la energía cuadre con los macronutrientes.
+
+## Generador de dietas
+
+1. **Motor determinista** calcula requerimientos (kcal, P/H/G, fibra, agua) y el reparto por comidas con horarios (respetando la ventana de ayuno).
+2. **Filtro de seguridad previo**: se excluyen alimentos/recetas con alérgenos (ficha + declarados por el paciente, aunque no estén revisados), fuera del tipo de dieta o con aversiones.
+3. **IA (Gemini)** solo elige entre esos candidatos, mediante códigos, con salida JSON estructurada. Nunca recibe nombre ni datos de contacto. Requiere el consentimiento «tratamiento_ia».
+4. **Post-proceso determinista**: validación de códigos, nueva comprobación de alérgenos, unión de duplicados, ajuste a kcal por comida, equilibrio de macronutrientes por día, topes de ración y redondeo.
+5. El plan nace **siempre en borrador**; la base de datos impide crearlo aprobado o modificarlo tras aprobarlo (nueva versión).
+
+Configuración: `GEMINI_API_KEY` (secreto del Worker), opcional `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` (por defecto `gemini-flash-latest` → `gemini-flash-lite-latest`).

@@ -23,6 +23,8 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
     .order("measured_at", { ascending: true });
 
   const { data: myAppts } = await supabase.rpc("portal_appointments");
+  const { count: planCount } = await supabase.from("diet_plans").select("id", { count: "exact", head: true });
+  const hasPlan = (planCount ?? 0) > 0;
   const { data: statusRows } = await supabase.rpc("portal_measurement_status");
   const mstatus = statusRows?.[0] ?? { mode: "desactivado", next_date: null, show_progress: true };
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -129,8 +131,14 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         <CardHeader>
           <CardTitle>Mi plan nutricional</CardTitle>
         </CardHeader>
-        <CardContent className="text-sm text-ink-muted">
-          Cuando tu nutricionista apruebe tu plan, lo verás aquí con tu menú y tu lista de la compra.
+        <CardContent className="text-[13px] text-ink-muted">
+          {hasPlan ? (
+            <a href="/portal/plan" className="font-medium text-ink hover:underline">
+              Ver mi plan, mis recomendaciones y mi lista de la compra →
+            </a>
+          ) : (
+            "Cuando tu nutricionista apruebe tu plan, lo verás aquí con tu menú y tu lista de la compra."
+          )}
         </CardContent>
       </Card>
 

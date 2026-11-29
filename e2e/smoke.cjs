@@ -210,6 +210,36 @@ function check(cond, msg) {
   await page.waitForURL("**/recetario?eliminada=1", { waitUntil: "commit" });
   check(true, "receta eliminada");
 
+  // Generador de dietas (plantilla sin IA para no depender de un servicio externo)
+  await page.goto(`${BASE}/dietas/nuevo`);
+  await page.selectOption("#np_patient", { label: "Martín Ficticia, Lucía" });
+  await page.click("button[role=radio]:has-text('Plantilla vacía')");
+  await page.selectOption("#np_days", "1");
+  await page.click("button:has-text('Crear plantilla')");
+  await page.waitForURL(/\/dietas\/[0-9a-f-]{36}/, { waitUntil: "commit" });
+  await page.waitForSelector("text=Lista de la compra");
+  const planUrl = page.url().split("?")[0];
+  check((await page.locator("section header").count()) === 3, "plantilla con 3 comidas (ventana de ayuno del paciente)");
+  await page.click("button:has-text('Añadir alimento o receta') >> nth=0");
+  await page.fill("input[aria-label='Buscar alimento']", "copos de avena");
+  await page.click("[role=option]:has-text('Copos de avena')");
+  await page.fill("input[aria-label='Gramos de Copos de avena']", "60");
+  await page.waitForSelector("text=Cambios sin guardar");
+  await page.click("button:has-text('Guardar cambios')");
+  await page.waitForSelector("text=todos los cambios guardados");
+  check(true, "plan editado y guardado");
+  await page.click("button:has-text('Revisar y aprobar')");
+  await page.click("[role=alertdialog] button:has-text('Aprobar plan')");
+  await page.waitForSelector("text=Aprobado: visible para el paciente");
+  check(true, "plan aprobado y bloqueado");
+  await page.click("button:has-text('Lista de la compra')");
+  check(await page.isVisible("text=Copos de avena"), "lista de la compra generada");
+  await page.goto(planUrl);
+  await page.click("button:has-text('Crear nueva versión')");
+  await page.waitForURL("**version=1", { waitUntil: "commit" });
+  await page.waitForSelector("text=v2");
+  check(true, "nueva versión en borrador");
+
   // Paciente
   await ctx.clearCookies();
   await page.goto(`${BASE}/login`);
@@ -224,6 +254,9 @@ function check(cond, msg) {
   await page.reload();
   await page.waitForSelector("text=Tu próximo registro estará disponible");
   check(!(await page.isVisible("#p_weight")), "frecuencia semanal: no puede volver a registrar hoy");
+  await page.goto(`${BASE}/portal/plan`);
+  await page.waitForSelector("text=Copos de avena");
+  check(true, "el paciente ve su plan aprobado (y no el borrador)");
   await page.goto(`${BASE}/portal/perfil`);
   await page.click("label:has-text('Cacahuete')");
   await page.fill("#pf_likes", "salmón, avena");
@@ -264,8 +297,9 @@ function check(cond, msg) {
   await page.waitForSelector("text=Pendiente de revisar");
   await page.click("button:has-text('Incorporar a la ficha')");
   await page.waitForSelector("text=Incorporado a la ficha clínica");
-  await page.reload();
-  check((await page.textContent("main")).includes("Cacahuete"), "alergia declarada incorporada a la ficha");
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("[role=alert] >> text=Cacahuete");
+  check(true, "alergia declarada incorporada a la ficha");
   await page.goto(`${page.url().split("?")[0]}?tab=antropometria&periodo=3m&origen=paciente`);
   await page.waitForSelector("text=Del paciente");
   check((await page.locator("tbody tr").count()) === 1, "filtro del historial por origen y periodo");

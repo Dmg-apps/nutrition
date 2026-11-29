@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(47);
+select plan(55);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -135,7 +135,7 @@ select is((select next_date from public.portal_measurement_status()), current_da
 -- Preferencias declaradas por el paciente
 insert into public.patient_preferences (patient_id, allergies, likes, dislikes)
 values ('20000000-0000-0000-0000-0000000000a1', '{cacahuete}', '{salmón,avena}', '{coliflor}');
-select is((select clinic_id from public.patient_preferences), '10000000-0000-0000-0000-00000000000a'::uuid,
+select is((select clinic_id from public.patient_preferences where patient_id = '20000000-0000-0000-0000-0000000000a1'), '10000000-0000-0000-0000-00000000000a'::uuid,
   'las preferencias se asignan a la consulta del paciente');
 select throws_ok($$ insert into public.patient_preferences (patient_id) values ('20000000-0000-0000-0000-0000000000a2') $$,
   '42501', null, 'el paciente no puede declarar preferencias de otro');
@@ -144,9 +144,9 @@ reset role;
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 update public.patient_preferences set allergies = '{}', reviewed_at = now() where patient_id = '20000000-0000-0000-0000-0000000000a1';
 reset role;
-select is((select allergies from public.patient_preferences), '{cacahuete}'::text[],
+select is((select allergies from public.patient_preferences where patient_id = '20000000-0000-0000-0000-0000000000a1'), '{cacahuete}'::text[],
   'el profesional no puede borrar lo que declara el paciente');
-select ok((select reviewed_at is not null from public.patient_preferences), 'el profesional puede marcarlas como revisadas');
+select ok((select reviewed_at is not null from public.patient_preferences where patient_id = '20000000-0000-0000-0000-0000000000a1'), 'el profesional puede marcarlas como revisadas');
 
 update public.patients set portal_show_progress = false where id = '20000000-0000-0000-0000-0000000000a1';
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
@@ -220,6 +220,41 @@ reset role;
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from public.appointments), 0, 'el paciente no lee la tabla de citas (ni sus notas)');
 select is((select count(*)::int from public.portal_appointments()), 1, 'el paciente ve sus citas por el portal, sin notas');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Planes nutricionales
+-- ---------------------------------------------------------------------------
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+insert into public.diet_plans (id, patient_id, title, days, meals_per_day)
+values ('40000000-0000-0000-0000-0000000000a1', '20000000-0000-0000-0000-0000000000a1', 'Plan prueba', 1, 3);
+select throws_ok($$ insert into public.diet_plans (patient_id, title, days, meals_per_day, status)
+  values ('20000000-0000-0000-0000-0000000000a1', 'Plan aprobado directo', 1, 3, 'aprobado') $$,
+  'P0001', null, 'un plan no puede nacer aprobado (la IA nunca aprueba)');
+select public.save_diet_plan_content('40000000-0000-0000-0000-0000000000a1',
+  jsonb_build_array(jsonb_build_object('day_index', 0, 'slot', 'desayuno', 'meal_time', '08:00',
+    'items', jsonb_build_array(jsonb_build_object('food_id', (select id from public.foods where source_code = '20038'), 'grams', 50)))));
+select is((select count(*)::int from public.diet_plan_items where plan_id = '40000000-0000-0000-0000-0000000000a1'), 1,
+  'contenido del plan guardado de forma atómica');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.diet_plans), 0, 'el paciente no ve planes en borrador');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+update public.diet_plans set status = 'aprobado' where id = '40000000-0000-0000-0000-0000000000a1';
+select is((select approved_by from public.diet_plans where id = '40000000-0000-0000-0000-0000000000a1'),
+  '00000000-0000-0000-0000-0000000000a1'::uuid, 'la aprobación registra quién aprueba');
+select throws_ok($$ update public.diet_plan_items set grams = 80 where plan_id = '40000000-0000-0000-0000-0000000000a1' $$,
+  'P0001', null, 'un plan aprobado no se puede modificar');
+select throws_ok($$ update public.diet_plans set status = 'borrador' where id = '40000000-0000-0000-0000-0000000000a1' $$,
+  'P0001', null, 'un plan aprobado no vuelve a borrador');
+reset role;
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is((select count(*)::int from public.diet_plan_items), 1, 'el paciente ve su plan aprobado');
+select is((select count(*)::int from public.foods), 1, 'el paciente solo ve los alimentos de su plan');
 reset role;
 
 select * from finish();

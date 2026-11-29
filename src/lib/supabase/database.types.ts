@@ -129,6 +129,108 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"diet_plan_items": {
+                  Row: {
+                    "clinic_id": string,"food_id": string,"grams": number,"id": string,"meal_id": string,"note": string | null,"plan_id": string,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinic_id": string,"food_id": string,"grams": number,"id"?: string,"meal_id": string,"note"?: string | null,"plan_id": string,"position"?: number
+                  }
+                  Update: {
+                    "clinic_id"?: string,"food_id"?: string,"grams"?: number,"id"?: string,"meal_id"?: string,"note"?: string | null,"plan_id"?: string,"position"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "diet_plan_items_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plan_items_food_id_fkey"
+      columns: ["food_id"]
+isOneToOne: false
+      referencedRelation: "foods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plan_items_meal_id_fkey"
+      columns: ["meal_id"]
+isOneToOne: false
+      referencedRelation: "diet_plan_meals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plan_items_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "diet_plans"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"diet_plan_meals": {
+                  Row: {
+                    "clinic_id": string,"day_index": number,"id": string,"meal_time": string | null,"plan_id": string,"position": number,"recipe_id": string | null,"slot": string,"target_kcal": number | null,"title": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "clinic_id": string,"day_index": number,"id"?: string,"meal_time"?: string | null,"plan_id": string,"position"?: number,"recipe_id"?: string | null,"slot": string,"target_kcal"?: number | null,"title"?: string | null
+                  }
+                  Update: {
+                    "clinic_id"?: string,"day_index"?: number,"id"?: string,"meal_time"?: string | null,"plan_id"?: string,"position"?: number,"recipe_id"?: string | null,"slot"?: string,"target_kcal"?: number | null,"title"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "diet_plan_meals_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plan_meals_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "diet_plans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plan_meals_recipe_id_fkey"
+      columns: ["recipe_id"]
+isOneToOne: false
+      referencedRelation: "recipes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"diet_plans": {
+                  Row: {
+                    "ai_model": string | null,"approved_at": string | null,"approved_by": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"days": number,"generator": string,"id": string,"meals_per_day": number,"notes": string | null,"params": NonNullable<Json>,"parent_id": string | null,"patient_id": string,"recommendations": NonNullable<Json>,"requirements": NonNullable<Json>,"start_date": string | null,"status": Database["public"]['Enums']["plan_status"],"title": string,"updated_at": string,"version": number,"warnings": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_model"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"days": number,"generator"?: string,"id"?: string,"meals_per_day": number,"notes"?: string | null,"params"?: NonNullable<Json>,"parent_id"?: string | null,"patient_id": string,"recommendations"?: NonNullable<Json>,"requirements"?: NonNullable<Json>,"start_date"?: string | null,"status"?: Database["public"]['Enums']["plan_status"],"title": string,"updated_at"?: string,"version"?: number,"warnings"?: (string)[]
+                  }
+                  Update: {
+                    "ai_model"?: string | null,"approved_at"?: string | null,"approved_by"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"days"?: number,"generator"?: string,"id"?: string,"meals_per_day"?: number,"notes"?: string | null,"params"?: NonNullable<Json>,"parent_id"?: string | null,"patient_id"?: string,"recommendations"?: NonNullable<Json>,"requirements"?: NonNullable<Json>,"start_date"?: string | null,"status"?: Database["public"]['Enums']["plan_status"],"title"?: string,"updated_at"?: string,"version"?: number,"warnings"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "diet_plans_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plans_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "diet_plans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "diet_plans_patient_id_fkey"
+      columns: ["patient_id"]
+isOneToOne: false
+      referencedRelation: "patients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"foods": {
                   Row: {
                     "allergens": (string)[],"carbs_g": number,"category": string,"clinic_id": string | null,"created_at": string,"created_by": string | null,"fat_g": number,"fiber_g": number,"id": string,"kcal": number,"micros": NonNullable<Json>,"name": string,"origin": Database["public"]['Enums']["food_origin"],"protein_g": number,"salt_g": number | null,"sat_fat_g": number | null,"source": string,"source_code": string | null,"sugars_g": number | null,"updated_at": string
@@ -315,12 +417,15 @@ isOneToOne: false
 "portal_update_contact":
 { Args: { "p_phone": string }; Returns: undefined
                            },
+"save_diet_plan_content":
+{ Args: { "p_meals": Json,"p_plan": string,"p_recommendations"?: Json }; Returns: undefined
+                           },
 "save_recipe":
 { Args: { "p_id"?: string,"p_ingredients": Json,"p_recipe": Json }; Returns: string
                            }
           }
           Enums: {
-            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","appointment_kind": "primera"|"seguimiento"|"revision"|"otra","appointment_mode": "presencial"|"online"|"telefono","appointment_status": "pendiente"|"confirmada"|"cancelada"|"completada","biological_sex": "female"|"male","food_origin": "vegetal"|"lacteo"|"huevo"|"pescado"|"marisco"|"carne"|"miel","measurement_source": "nutritionist"|"patient"
+            "activity_level": "sedentary"|"light"|"moderate"|"active"|"very_active","app_role": "nutritionist"|"patient","appointment_kind": "primera"|"seguimiento"|"revision"|"otra","appointment_mode": "presencial"|"online"|"telefono","appointment_status": "pendiente"|"confirmada"|"cancelada"|"completada","biological_sex": "female"|"male","food_origin": "vegetal"|"lacteo"|"huevo"|"pescado"|"marisco"|"carne"|"miel","measurement_source": "nutritionist"|"patient","plan_status": "borrador"|"aprobado"|"archivado"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -440,7 +545,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"appointment_kind": ["primera", "seguimiento", "revision", "otra"],"appointment_mode": ["presencial", "online", "telefono"],"appointment_status": ["pendiente", "confirmada", "cancelada", "completada"],"biological_sex": ["female", "male"],"food_origin": ["vegetal", "lacteo", "huevo", "pescado", "marisco", "carne", "miel"],"measurement_source": ["nutritionist", "patient"]
+            "activity_level": ["sedentary", "light", "moderate", "active", "very_active"],"app_role": ["nutritionist", "patient"],"appointment_kind": ["primera", "seguimiento", "revision", "otra"],"appointment_mode": ["presencial", "online", "telefono"],"appointment_status": ["pendiente", "confirmada", "cancelada", "completada"],"biological_sex": ["female", "male"],"food_origin": ["vegetal", "lacteo", "huevo", "pescado", "marisco", "carne", "miel"],"measurement_source": ["nutritionist", "patient"],"plan_status": ["borrador", "aprobado", "archivado"]
           }
         }
 } as const
