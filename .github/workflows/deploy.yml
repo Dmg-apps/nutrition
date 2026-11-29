@@ -3,6 +3,8 @@ name: Publicar en Cloudflare
 # Publica la app en https://app.nutrilife.workers.dev en cada cambio de main.
 # Requiere el secreto CLOUDFLARE_API_TOKEN (plantilla "Edit Cloudflare Workers")
 # en Settings → Secrets and variables → Actions.
+# Opcionales (si existen en GitHub, se copian como secretos del Worker en Cloudflare):
+#   GEMINI_API_KEY, GOOGLE_CLIENT_SECRET
 on:
   push:
     branches: [main]
@@ -33,3 +35,17 @@ jobs:
       # Sin .env.local en CI: se usan los valores públicos de .env.production.
       - name: Compilar y publicar
         run: npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy
+      - name: Sincronizar secretos opcionales con Cloudflare
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          for name in GEMINI_API_KEY GOOGLE_CLIENT_SECRET; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              printf '%s' "$value" | npx wrangler secret put "$name" > /dev/null
+              echo "Secreto $name sincronizado"
+            else
+              echo "Secreto $name no definido en GitHub (se omite)"
+            fi
+          done
