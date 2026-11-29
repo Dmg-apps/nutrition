@@ -68,6 +68,14 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
           </Link>
         )}
       </div>
+      {a.meet_url && a.status !== "cancelada" && (
+        <Alert tone="info" className="mb-6">
+          Videollamada de Google Meet:{" "}
+          <a href={a.meet_url} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+            {a.meet_url}
+          </a>
+        </Alert>
+      )}
       {a.status === "cancelada" && a.cancelled_reason && (
         <Alert tone="warning" className="mb-6">
           Motivo de cancelación: {a.cancelled_reason}
@@ -119,6 +127,9 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
             ) : (
               <p>Se enviará automáticamente por correo a {patient.email} unas 24 horas antes de la cita.</p>
             )}
+            <p className="text-[11px] text-ink-faint">
+              Google Calendar: {a.google_event_id ? "sincronizada" : "no sincronizada (conéctalo en Configuración)"}.
+            </p>
             <p className="text-[11px] text-ink-faint">WhatsApp: preparado, pendiente de credenciales de WhatsApp Business.</p>
           </CardContent>
         </Card>

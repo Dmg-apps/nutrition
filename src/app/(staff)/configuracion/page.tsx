@@ -7,17 +7,36 @@ import { requireNutritionist } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ClinicForm } from "./clinic-form";
 import { NameForm } from "./name-form";
+import { GoogleCalendarCard } from "./google-card";
+import { FlashToast } from "@/components/patients/flash-toast";
+import { googleConfig } from "@/lib/google/calendar";
+import { Alert } from "@/components/ui/misc";
 
 export const metadata: Metadata = { title: "Configuración" };
 
-export default async function SettingsPage() {
+const GOOGLE_MESSAGES: Record<string, string> = {
+  error: "No se pudo conectar con Google. Inténtalo de nuevo.",
+  cancelado: "Conexión con Google cancelada.",
+  sin_permiso: "Google no concedió acceso al calendario. Vuelve a conectar y acepta el permiso de Google Calendar.",
+  no_configurado: "La integración con Google aún no está configurada en el servidor.",
+};
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const { google } = await searchParams;
   const user = await requireNutritionist();
   const supabase = await createClient();
   const { data: clinic } = await supabase.from("clinics").select("*").eq("id", user.clinicId).single();
+  const { data: gconn } = await supabase.rpc("my_google_connection");
 
   return (
     <>
       <PageHeader title="Configuración" />
+      {google === "conectado" && <FlashToast message="Google Calendar conectado." />}
+      {google && GOOGLE_MESSAGES[google] && (
+        <Alert tone="warning" className="mb-6">
+          {GOOGLE_MESSAGES[google]}
+        </Alert>
+      )}
       <div className="grid gap-6">
         <Card>
           <CardHeader>
@@ -48,6 +67,15 @@ export default async function SettingsPage() {
         </Card>
         <Card>
           <CardHeader>
+            <CardTitle>Google Calendar y Meet</CardTitle>
+            <CardDescription>En el evento solo figura «Consulta NutriLife» con el nombre e inicial del paciente; nunca datos clínicos.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <GoogleCalendarCard ready={googleConfig().ready} connection={gconn?.[0] ?? null} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
             <CardTitle>Integraciones</CardTitle>
             <CardDescription>Estado real de cada servicio externo.</CardDescription>
           </CardHeader>
@@ -57,6 +85,7 @@ export default async function SettingsPage() {
               <Integration name="IA para analíticas y dietas" status="Pendiente: requiere API de pago con región UE para pacientes reales" />
               <Integration name="Base de alimentos (USDA SR28)" status="Conectado · 177 alimentos" ok />
               <Integration name="Correo de invitaciones (Gmail SMTP)" status="Conectado" ok />
+              <Integration name="Google Calendar y Meet" status={gconn?.[0] ? "Conectado" : googleConfig().ready ? "Disponible: conéctalo arriba" : "Pendiente de credenciales de Google"} ok={!!gconn?.[0]} />
               <Integration name="Pagos online (Stripe)" status="Pendiente (fase 9)" />
               <Integration name="Facturación Verifactu" status="Pendiente (fase 9)" />
             </ul>

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePatient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { ALLERGEN_OPTIONS, DIET_OPTIONS, INTOLERANCE_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { CommunicationsToggle, ContactForm, PreferencesForm } from "./profile-forms";
 
 export const metadata: Metadata = { title: "Mi perfil" };
@@ -10,12 +11,16 @@ export const metadata: Metadata = { title: "Mi perfil" };
 export default async function PortalProfilePage() {
   const user = await requirePatient();
   const supabase = await createClient();
-  const { data: me } = await supabase.from("patients").select("id, email, phone").maybeSingle();
+  const { data: me } = await supabase
+    .from("patients")
+    .select("id, email, phone, diet_type, diet_type_other, allergies, intolerances, allergies_other, aversions")
+    .maybeSingle();
   const [{ data: prefs }, { data: consents }] = await Promise.all([
     supabase.from("patient_preferences").select("allergies, intolerances, allergies_other, likes, dislikes, notes, updated_at, reviewed_at").maybeSingle(),
     supabase.from("consents").select("consent_type, granted, recorded_at").order("recorded_at", { ascending: false }),
   ]);
   const latestComms = consents?.find((c) => c.consent_type === "comunicaciones");
+  const pendingRequest = !!prefs && (!prefs.reviewed_at || prefs.reviewed_at < prefs.updated_at);
 
   return (
     <div className="grid gap-6">
@@ -33,14 +38,60 @@ export default async function PortalProfilePage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Mis alergias y gustos</CardTitle>
+          <CardTitle>Lo que consta en tu ficha</CardTitle>
+          <CardDescription>Datos registrados por tu nutricionista. Se usan para preparar tus menús.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-3 text-[13px] sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-ink-muted">Alimentación</dt>
+              <dd className="mt-0.5">
+                {labelOf(DIET_OPTIONS, me?.diet_type)}
+                {me?.diet_type_other ? ` · ${me.diet_type_other}` : ""}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-muted">Alergias e intolerancias</dt>
+              <dd className="mt-1 flex flex-wrap gap-1">
+                {[...(me?.allergies ?? []).map((a) => labelOf(ALLERGEN_OPTIONS, a)), ...(me?.intolerances ?? []).map((i) => `${labelOf(INTOLERANCE_OPTIONS, i)} (intolerancia)`)].map((l) => (
+                  <Badge key={l} tone="danger">
+                    {l}
+                  </Badge>
+                ))}
+                {!me?.allergies.length && !me?.intolerances.length && <span className="text-ink-faint">Ninguna registrada</span>}
+              </dd>
+              {me?.allergies_other && <p className="mt-1 text-xs text-ink-soft">Otras: {me.allergies_other}</p>}
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-ink-muted">Alimentos que no comes</dt>
+              <dd className="mt-0.5">{me?.aversions.length ? me.aversions.join(", ") : <span className="text-ink-faint">Ninguno registrado</span>}</dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>¿Algo no es correcto o falta algo?</CardTitle>
           <CardDescription>
-            Ayudan a que tus menús se ajusten a ti. Tu nutricionista los revisará.
-            {prefs?.updated_at && ` Última actualización: ${formatDate(prefs.updated_at)}.`}
+            Ajusta los datos y envía la solicitud: tu nutricionista la revisará antes de cambiar tu ficha. Añade también los alimentos que te gustan.
+            {pendingRequest && " Tienes una solicitud pendiente de revisar."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <PreferencesForm initial={prefs ?? null} />
+          <PreferencesForm
+            initial={
+              pendingRequest && prefs
+                ? prefs
+                : {
+                    allergies: me?.allergies ?? [],
+                    intolerances: me?.intolerances ?? [],
+                    allergies_other: me?.allergies_other ?? null,
+                    dislikes: me?.aversions ?? [],
+                    likes: prefs?.likes ?? [],
+                    notes: null,
+                  }
+            }
+          />
         </CardContent>
       </Card>
       <Card>

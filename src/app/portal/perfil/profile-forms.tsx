@@ -80,12 +80,12 @@ export function PreferencesForm({
           <Textarea id="pf_dislikes" name="dislikes" defaultValue={initial?.dislikes.join(", ") ?? ""} className="min-h-20" placeholder="p. ej. coliflor, hígado" />
         </Field>
       </div>
-      <Field label="¿Algo más que deba saber tu nutricionista?" htmlFor="pf_notes">
+      <Field label="Comentario para tu nutricionista (opcional)" htmlFor="pf_notes" hint="Por ejemplo, por qué algo de tu ficha no es correcto.">
         <Textarea id="pf_notes" name="notes" defaultValue={initial?.notes ?? ""} className="min-h-16" />
       </Field>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
-          {pending ? "Guardando…" : "Guardar mis preferencias"}
+          {pending ? "Enviando…" : "Enviar a mi nutricionista"}
         </Button>
       </div>
     </form>

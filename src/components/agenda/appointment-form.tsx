@@ -111,7 +111,7 @@ export function AppointmentForm({
         label={mode === "online" ? "Enlace de la videollamada" : mode === "telefono" ? "Teléfono de contacto" : "Lugar"}
         htmlFor="a_location"
         error={e.location}
-        hint="Se incluye en el recordatorio al paciente."
+        hint={mode === "online" ? "Si Google Calendar está conectado, el enlace de Meet se genera automáticamente; déjalo vacío." : "Se incluye en el recordatorio al paciente."}
       >
         <Input id="a_location" name="location" defaultValue={initial.location ?? ""} />
       </Field>

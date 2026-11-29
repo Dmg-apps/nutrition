@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "appointments": {
                   Row: {
-                    "cancelled_reason": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"duration_min": number,"ends_at": string,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string | null,"mode": Database["public"]['Enums']["appointment_mode"],"notes": string | null,"patient_id": string,"reminder_channel": string | null,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
+                    "cancelled_reason": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"duration_min": number,"ends_at": string,"google_event_id": string | null,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string | null,"meet_url": string | null,"mode": Database["public"]['Enums']["appointment_mode"],"notes": string | null,"patient_id": string,"reminder_channel": string | null,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancelled_reason"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at": string,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id": string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "cancelled_reason"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at": string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id": string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Update: {
-                    "cancelled_reason"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id"?: string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "cancelled_reason"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at"?: string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id"?: string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -251,6 +251,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"google_connections": {
+                  Row: {
+                    "calendar_id": string,"clinic_id": string,"connected_at": string,"google_email": string | null,"invite_patients": boolean,"refresh_token_enc": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calendar_id"?: string,"clinic_id": string,"connected_at"?: string,"google_email"?: string | null,"invite_patients"?: boolean,"refresh_token_enc": string,"user_id": string
+                  }
+                  Update: {
+                    "calendar_id"?: string,"clinic_id"?: string,"connected_at"?: string,"google_email"?: string | null,"invite_patients"?: boolean,"refresh_token_enc"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "google_connections_clinic_id_fkey"
+      columns: ["clinic_id"]
+isOneToOne: false
+      referencedRelation: "clinics"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"measurements": {
                   Row: {
                     "bmi": number | null,"body_fat_pct": number | null,"clinic_id": string,"created_at": string,"created_by": string | null,"height_cm": number | null,"hip_cm": number | null,"id": string,"measured_at": string,"muscle_mass_kg": number | null,"notes": string | null,"other_perimeters": NonNullable<Json>,"patient_id": string,"source": Database["public"]['Enums']["measurement_source"],"waist_cm": number | null,"weight_kg": number | null
@@ -401,9 +421,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "portal_appointments":
+            "my_google_connection":
 { Args: Record<PropertyKey, never>; Returns: {
-              "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"]
+              "calendar_id": string,"connected_at": string,"google_email": string,"invite_patients": boolean
+            }[]
+                           },
+"portal_appointments":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"meet_url": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"]
             }[]
                            },
 "portal_measurement_status":

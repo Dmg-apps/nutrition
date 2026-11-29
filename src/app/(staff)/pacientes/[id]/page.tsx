@@ -154,7 +154,11 @@ export default async function PatientPage({ params, searchParams }: Params) {
 
       {declaredPrefs && (
         <div className="mb-5">
-          <PreferencesReview patientId={patient.id} prefs={declaredPrefs} />
+          <PreferencesReview
+            patientId={patient.id}
+            prefs={declaredPrefs}
+            recorded={{ allergies: patient.allergies, intolerances: patient.intolerances, allergies_other: patient.allergies_other, aversions: patient.aversions }}
+          />
         </div>
       )}
 

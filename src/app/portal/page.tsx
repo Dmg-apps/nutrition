@@ -74,7 +74,15 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                   </span>
                   <span className="text-xs text-ink-muted">
                     {a.mode === "online" ? "Online" : a.mode === "telefono" ? "Por teléfono" : "Presencial"} · {a.duration_min} min
-                    {a.location ? ` · ${a.location}` : ""} · {a.status === "confirmada" ? "Confirmada" : "Pendiente de confirmar"}
+                    {a.location && !a.meet_url ? ` · ${a.location}` : ""} · {a.status === "confirmada" ? "Confirmada" : "Pendiente de confirmar"}
+                    {a.meet_url && (
+                      <>
+                        {" · "}
+                        <a href={a.meet_url} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline">
+                          Unirse a Google Meet
+                        </a>
+                      </>
+                    )}
                   </span>
                 </li>
               ))}

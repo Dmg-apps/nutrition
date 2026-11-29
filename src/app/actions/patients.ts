@@ -293,26 +293,26 @@ export async function updatePortalSettings(patientId: string, formData: FormData
   return { ok: true, message: "Ajustes del portal guardados." };
 }
 
-/** Marca las preferencias declaradas como revisadas y, opcionalmente, las incorpora a la ficha. */
-export async function reviewPatientPreferences(patientId: string, merge: boolean): Promise<ActionState> {
+/**
+ * Revisa la solicitud del paciente. Con `apply`, la ficha pasa a reflejar lo
+ * que propone el paciente (alergias, intolerancias, otras y aversiones): el
+ * paciente parte siempre de lo que consta en su ficha, así que su propuesta
+ * incluye tanto añadidos como retiradas. Sin `apply`, solo se marca revisada.
+ */
+export async function reviewPatientPreferences(patientId: string, apply: boolean): Promise<ActionState> {
   await requireNutritionist();
   if (!uuid.safeParse(patientId).success) return { ok: false, message: "Paciente no válido" };
   const supabase = await createClient();
-  const [{ data: prefs }, { data: patient }] = await Promise.all([
-    supabase.from("patient_preferences").select("*").eq("patient_id", patientId).maybeSingle(),
-    supabase.from("patients").select("allergies, intolerances, allergies_other, aversions").eq("id", patientId).maybeSingle(),
-  ]);
-  if (!prefs || !patient) return { ok: false, message: "No hay preferencias que revisar." };
-  if (merge) {
-    const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
-    const otherParts = [patient.allergies_other, prefs.allergies_other].filter(Boolean);
+  const { data: prefs } = await supabase.from("patient_preferences").select("*").eq("patient_id", patientId).maybeSingle();
+  if (!prefs) return { ok: false, message: "No hay ninguna solicitud que revisar." };
+  if (apply) {
     const { error } = await supabase
       .from("patients")
       .update({
-        allergies: union(patient.allergies, prefs.allergies),
-        intolerances: union(patient.intolerances, prefs.intolerances),
-        allergies_other: otherParts.length ? [...new Set(otherParts)].join(" · ").slice(0, 500) : null,
-        aversions: union(patient.aversions, prefs.dislikes).slice(0, 50),
+        allergies: prefs.allergies,
+        intolerances: prefs.intolerances,
+        allergies_other: prefs.allergies_other,
+        aversions: prefs.dislikes.slice(0, 50),
       })
       .eq("id", patientId);
     if (error) return { ok: false, message: GENERIC_ERROR };
@@ -320,5 +320,5 @@ export async function reviewPatientPreferences(patientId: string, merge: boolean
   const { error } = await supabase.from("patient_preferences").update({ reviewed_at: new Date().toISOString() }).eq("patient_id", patientId);
   if (error) return { ok: false, message: GENERIC_ERROR };
   revalidatePath(`/pacientes/${patientId}`);
-  return { ok: true, message: merge ? "Incorporado a la ficha clínica." : "Marcado como revisado." };
+  return { ok: true, message: apply ? "Cambios aplicados a la ficha clínica." : "Solicitud revisada sin cambios en la ficha." };
 }

@@ -258,11 +258,14 @@ function check(cond, msg) {
   await page.waitForSelector("text=Copos de avena");
   check(true, "el paciente ve su plan aprobado (y no el borrador)");
   await page.goto(`${BASE}/portal/perfil`);
+  await page.waitForSelector("text=Lo que consta en tu ficha");
+  check(await page.isVisible("[class*=bg-danger] >> text=Frutos de cáscara"), "el paciente ve las alergias que constan en su ficha");
+  check(await page.isChecked("input[name=allergies][value=frutos_cascara]"), "la solicitud parte de los datos de la ficha");
   await page.click("label:has-text('Cacahuete')");
   await page.fill("#pf_likes", "salmón, avena");
   await page.fill("#pf_dislikes", "berenjena");
-  await page.click("button:has-text('Guardar mis preferencias')");
-  await page.waitForSelector("text=Tu nutricionista revisará");
+  await page.click("button:has-text('Enviar a mi nutricionista')");
+  await page.waitForSelector("text=Solicitud enviada");
   check(true, "el paciente declara alergias y gustos");
   await page.goto(`${BASE}/pacientes`);
   check(page.url().endsWith("/portal"), "paciente no accede al área profesional");
@@ -295,8 +298,8 @@ function check(cond, msg) {
   await page.goto(`${BASE}/pacientes?q=Lucía`);
   await page.click("tbody tr a[href^='/pacientes/']");
   await page.waitForSelector("text=Pendiente de revisar");
-  await page.click("button:has-text('Incorporar a la ficha')");
-  await page.waitForSelector("text=Incorporado a la ficha clínica");
+  await page.click("button:has-text('Aplicar cambios a la ficha')");
+  await page.waitForSelector("text=Cambios aplicados a la ficha");
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector("[role=alert] >> text=Cacahuete");
   check(true, "alergia declarada incorporada a la ficha");

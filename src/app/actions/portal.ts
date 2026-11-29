@@ -82,7 +82,7 @@ export async function savePreferences(_prev: ActionState, formData: FormData): P
     .upsert({ ...parsed.data, patient_id: me.id, clinic_id: "00000000-0000-0000-0000-000000000000" }, { onConflict: "patient_id" });
   if (error) return { ok: false, message: "No se pudo guardar." };
   revalidatePath("/portal/perfil");
-  return { ok: true, message: "Guardado. Tu nutricionista revisará estos datos." };
+  return { ok: true, message: "Solicitud enviada. Tu nutricionista la revisará antes de cambiar tu ficha." };
 }
 
 export async function updateMyContact(_prev: ActionState, formData: FormData): Promise<ActionState> {

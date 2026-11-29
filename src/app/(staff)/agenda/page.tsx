@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FlashToast } from "@/components/patients/flash-toast";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { requireNutritionist } from "@/lib/auth";
 import { KIND_OPTIONS, MODE_OPTIONS, STATUS_OPTIONS, STATUS_STYLE, type AppointmentStatus } from "@/lib/agenda/constants";
 import {
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Agenda" };
 
 type View = "dia" | "semana" | "mes";
-type Search = { vista?: string; fecha?: string; guardada?: string; eliminada?: string };
+type Search = { vista?: string; fecha?: string; guardada?: string; eliminada?: string; google?: string };
 
 const HOUR_START = 7;
 const HOUR_END = 22;
@@ -90,6 +90,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     <>
       {sp.guardada && <FlashToast message="Cita guardada." />}
       {sp.eliminada && <FlashToast message="Cita eliminada." />}
+      {sp.google === "error" && (
+        <Alert tone="warning" className="mb-4">
+          La cita se ha guardado, pero no se pudo sincronizar con Google Calendar. Revisa la conexión en Configuración.
+        </Alert>
+      )}
       <PageHeader
         title="Agenda"
         description={<span className="capitalize">{title}</span>}

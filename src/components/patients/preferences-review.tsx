@@ -19,58 +19,115 @@ export interface DeclaredPreferences {
   reviewed_at: string | null;
 }
 
-export function PreferencesReview({ patientId, prefs }: { patientId: string; prefs: DeclaredPreferences }) {
+export interface RecordedDiet {
+  allergies: string[];
+  intolerances: string[];
+  allergies_other: string | null;
+  aversions: string[];
+}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+function diff(recorded: string[], proposed: string[]) {
+  const r = new Set(recorded.map(norm));
+  const p = new Set(proposed.map(norm));
+  return {
+    added: proposed.filter((x) => !r.has(norm(x))),
+    removed: recorded.filter((x) => !p.has(norm(x))),
+  };
+}
+
+function DiffRow({ label, added, removed, format }: { label: string; added: string[]; removed: string[]; format?: (v: string) => string }) {
+  const f = format ?? ((v: string) => v);
+  if (!added.length && !removed.length) return null;
+  return (
+    <div className="grid gap-1 sm:grid-cols-[150px_1fr]">
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className="flex flex-wrap gap-1">
+        {added.map((a) => (
+          <Badge key={`+${a}`} tone="sage">
+            + {f(a)}
+          </Badge>
+        ))}
+        {removed.map((r) => (
+          <Badge key={`-${r}`} tone="danger">
+            − {f(r)}
+          </Badge>
+        ))}
+      </dd>
+    </div>
+  );
+}
+
+export function PreferencesReview({ patientId, prefs, recorded }: { patientId: string; prefs: DeclaredPreferences; recorded: RecordedDiet }) {
   const [pending, start] = useTransition();
   const pendingReview = !prefs.reviewed_at || prefs.reviewed_at < prefs.updated_at;
-  const run = (merge: boolean) =>
+  const allergies = diff(recorded.allergies, prefs.allergies);
+  const intolerances = diff(recorded.intolerances, prefs.intolerances);
+  const aversions = diff(recorded.aversions, prefs.dislikes);
+  const otherChanged = norm(recorded.allergies_other ?? "") !== norm(prefs.allergies_other ?? "");
+  const hasChanges = allergies.added.length + allergies.removed.length + intolerances.added.length + intolerances.removed.length + aversions.added.length + aversions.removed.length > 0 || otherChanged;
+  const removesAllergy = allergies.removed.length + intolerances.removed.length > 0;
+
+  const run = (apply: boolean) =>
     start(async () => {
-      const r = await reviewPatientPreferences(patientId, merge);
+      const r = await reviewPatientPreferences(patientId, apply);
       (r.ok ? toast.success : toast.error)(r.message);
     });
-  const allergyLabels = [
-    ...prefs.allergies.map((a) => labelOf(ALLERGEN_OPTIONS, a)),
-    ...prefs.intolerances.map((i) => `${labelOf(INTOLERANCE_OPTIONS, i)} (intol.)`),
-    prefs.allergies_other,
-  ].filter(Boolean);
 
   return (
     <section className={`rounded-[var(--radius-card)] border p-4 ${pendingReview ? "border-warning-700/25 bg-warning-50/50" : "border-sand-200 bg-white"}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-semibold">Lo que indica el paciente</h2>
-          {pendingReview ? <Badge tone="warning">Pendiente de revisar</Badge> : <Badge tone="sage">Revisado</Badge>}
-          <span className="text-[11px] text-ink-faint">Actualizado {formatDate(prefs.updated_at)}</span>
+          <h2 className="text-[13px] font-semibold">Solicitud del paciente: alergias y gustos</h2>
+          {pendingReview ? <Badge tone="warning">Pendiente de revisar</Badge> : <Badge tone="sage">Revisada</Badge>}
+          <span className="text-[11px] text-ink-faint">Enviada {formatDate(prefs.updated_at)}</span>
         </div>
         {pendingReview && (
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={pending} onClick={() => run(false)}>
-              Marcar como revisado
+              Mantener la ficha
             </Button>
-            <Button size="sm" disabled={pending} onClick={() => run(true)}>
-              Incorporar a la ficha
-            </Button>
+            {hasChanges && (
+              <Button size="sm" disabled={pending} onClick={() => run(true)}>
+                Aplicar cambios a la ficha
+              </Button>
+            )}
           </div>
         )}
       </div>
-      <dl className="grid gap-2 text-[13px] sm:grid-cols-3">
-        <div>
-          <dt className="text-xs text-ink-muted">Alergias / intolerancias</dt>
-          <dd className="mt-0.5">{allergyLabels.length ? allergyLabels.join(", ") : <span className="text-ink-faint">Ninguna</span>}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-muted">Le gusta</dt>
-          <dd className="mt-0.5">{prefs.likes.length ? prefs.likes.join(", ") : <span className="text-ink-faint">—</span>}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-muted">No le gusta</dt>
-          <dd className="mt-0.5">{prefs.dislikes.length ? prefs.dislikes.join(", ") : <span className="text-ink-faint">—</span>}</dd>
-        </div>
+
+      {pendingReview && hasChanges ? (
+        <dl className="grid gap-2 text-[13px]">
+          <DiffRow label="Alergias" {...allergies} format={(v) => labelOf(ALLERGEN_OPTIONS, v)} />
+          <DiffRow label="Intolerancias" {...intolerances} format={(v) => labelOf(INTOLERANCE_OPTIONS, v)} />
+          {otherChanged && (
+            <div className="grid gap-1 sm:grid-cols-[150px_1fr]">
+              <dt className="text-xs text-ink-muted">Otras alergias</dt>
+              <dd className="text-[13px]">
+                {recorded.allergies_other ? <span className="text-ink-muted line-through">{recorded.allergies_other}</span> : null}{" "}
+                {prefs.allergies_other ?? <span className="text-ink-faint">(vacío)</span>}
+              </dd>
+            </div>
+          )}
+          <DiffRow label="No le gusta / no come" {...aversions} />
+        </dl>
+      ) : (
+        <p className="text-[13px] text-ink-muted">{pendingReview ? "Sin cambios respecto a la ficha en alergias ni aversiones." : "Lo que consta en la ficha coincide con lo revisado."}</p>
+      )}
+
+      <dl className="mt-3 grid gap-1 text-[13px] sm:grid-cols-[150px_1fr]">
+        <dt className="text-xs text-ink-muted">Le gusta</dt>
+        <dd>{prefs.likes.length ? prefs.likes.join(", ") : <span className="text-ink-faint">—</span>}</dd>
       </dl>
-      {prefs.notes && <p className="mt-2 text-xs text-ink-soft">Comentario: {prefs.notes}</p>}
-      <p className="mt-3 text-[11px] text-ink-faint">
-        «Incorporar» añade sus alergias e intolerancias a la ficha y sus «no me gusta» a las aversiones. Los «me gusta» los usará el generador de
-        dietas. Por seguridad, el generador excluye sus alergias declaradas aunque aún no estén revisadas.
-      </p>
+      {prefs.notes && <p className="mt-2 text-xs text-ink-soft">Comentario del paciente: {prefs.notes}</p>}
+      {pendingReview && removesAllergy && (
+        <p className="mt-3 text-[11px] font-medium text-danger-600">
+          El paciente pide retirar alguna alergia o intolerancia. Compruébalo clínicamente antes de aplicar. Mientras no lo apliques, el generador de dietas las seguirá
+          excluyendo.
+        </p>
+      )}
+      <p className="mt-2 text-[11px] text-ink-faint">Los «me gusta» los usa el generador de dietas aunque no apliques cambios.</p>
     </section>
   );
 }
