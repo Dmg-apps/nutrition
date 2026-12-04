@@ -1,5 +1,5 @@
 export const STATUS_OPTIONS = [
-  { value: "pendiente", label: "Pendiente" },
+  { value: "pendiente", label: "Pendiente de confirmar" },
   { value: "confirmada", label: "Confirmada" },
   { value: "completada", label: "Completada" },
   { value: "cancelada", label: "Cancelada" },

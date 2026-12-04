@@ -82,7 +82,7 @@ export function PreferencesReview({ patientId, prefs, recorded }: { patientId: s
     <section className={`rounded-[var(--radius-card)] border p-4 ${pendingReview ? "border-warning-700/25 bg-warning-50/50" : "border-sand-200 bg-white"}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-[13px] font-semibold">Solicitud del paciente: alergias y gustos</h2>
+          <h2 className="text-[13px] font-semibold">Solicitud del paciente: alimentación</h2>
           {pendingReview ? <Badge tone="warning">Pendiente de revisar</Badge> : <Badge tone="sage">Revisada</Badge>}
           <span className="text-[11px] text-ink-faint">Enviada {formatDate(prefs.updated_at)}</span>
         </div>

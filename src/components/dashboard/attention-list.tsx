@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/utils";
 
 export interface AttentionItem {
   key: string;
-  kind: "measurement" | "consent" | "preferences";
+  kind: "measurement" | "consent" | "preferences" | "appointment";
   id: string;
   href: string;
   who: string;
@@ -42,7 +42,7 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
 
   return (
     <Card className="mb-6 border-warning-700/25">
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2">
             Requiere tu atención <Badge tone="warning">{visible.length}</Badge>
@@ -58,11 +58,12 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
       <ul className="divide-y divide-sand-200">
         {visible.slice(0, 12).map((a) => (
           <li key={a.key} className="flex items-center gap-3 px-4 py-2 text-[13px]">
-            <span className={`size-2 shrink-0 rounded-full ${a.tone === "danger" ? "bg-danger-600" : a.tone === "warning" ? "bg-warning-700" : "bg-info-700"}`} aria-hidden />
-            <Link href={a.href} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
-              <span className="font-medium">{a.who}</span>
-              <span className="truncate text-ink-soft">{a.what}</span>
-              <ArrowUpRight className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
+            <span className={`mt-1.5 size-2 shrink-0 self-start rounded-full sm:mt-0 sm:self-center ${a.tone === "danger" ? "bg-danger-600" : a.tone === "warning" ? "bg-warning-700" : "bg-info-700"}`} aria-hidden />
+            <Link href={a.href} className="flex min-w-0 flex-1 flex-col gap-0.5 hover:underline sm:flex-row sm:items-center sm:gap-3">
+              <span className="font-medium sm:shrink-0">{a.who}</span>
+              <span className="text-ink-soft sm:truncate">
+                {a.what} <ArrowUpRight className="inline size-3.5 text-ink-faint" aria-hidden />
+              </span>
             </Link>
             <span className="tabular hidden text-xs text-ink-muted sm:inline">{formatDate(a.when)}</span>
             {a.kind === "preferences" ? (
@@ -71,7 +72,7 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
               </Button>
             ) : (
               <Button size="sm" variant="outline" disabled={pending} onClick={() => review([a])} aria-label={`Marcar como revisado: ${a.who}, ${a.what}`}>
-                <Check /> Revisado
+                <Check /> <span className="hidden sm:inline">Revisado</span>
               </Button>
             )}
           </li>

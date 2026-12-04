@@ -135,6 +135,7 @@ export function PlanEditor({
   const shopping = current.rows;
 
   const dayTabs = Array.from({ length: days }, (_, d) => String(d));
+  const [lastDay, setLastDay] = useState("0");
 
   return (
     <div className="grid gap-5">
@@ -209,11 +210,9 @@ export function PlanEditor({
       {/* Pestañas */}
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex min-w-max gap-4 border-b border-sand-200" role="tablist">
-          {dayTabs.map((d) => (
-            <TabButton key={d} active={tab === d} onClick={() => setTab(d)}>
-              Día {Number(d) + 1}
-            </TabButton>
-          ))}
+          <TabButton active={dayTabs.includes(tab)} onClick={() => setTab(lastDay)}>
+            Menú
+          </TabButton>
           <TabButton active={tab === "recs"} onClick={() => setTab("recs")}>
             Recomendaciones
           </TabButton>
@@ -222,6 +221,29 @@ export function PlanEditor({
           </TabButton>
         </div>
       </div>
+
+      {dayTabs.includes(tab) && days > 1 && (
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Días del plan">
+          {dayTabs.map((d) => (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={tab === d}
+              onClick={() => {
+                setTab(d);
+                setLastDay(d);
+              }}
+              className={cn(
+                "min-w-14 rounded-md border px-2.5 py-1 text-xs font-medium",
+                tab === d ? "border-ink bg-ink text-white" : "border-sand-200 bg-white text-ink-soft hover:border-sand-300",
+              )}
+            >
+              Día {Number(d) + 1}
+            </button>
+          ))}
+        </div>
+      )}
 
       {dayTabs.includes(tab) && (
         <DayView

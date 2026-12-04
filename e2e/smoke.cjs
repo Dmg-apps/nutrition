@@ -187,24 +187,24 @@ function check(cond, msg) {
   await page.click("label:has-text('Desayuno')");
   await page.fill("input[aria-label='Buscar alimento']", "espelta");
   await page.click("[role=option]:has-text('Pan de espelta E2E')");
-  await page.fill("input[aria-label='Gramos de Pan de espelta E2E']", "60");
+  await page.fill("input[aria-label='Cantidad (g) de Pan de espelta E2E']", "60");
   await page.fill("input[aria-label='Buscar alimento']", "aceite de oliva");
   await page.click("[role=option]:has-text('Aceite de oliva')");
-  await page.fill("input[aria-label='Gramos de Aceite de oliva']", "10");
-  // 60 g × 250/100 + 10 g × 884/100 = 150 + 88,4 = 238
-  await page.waitForSelector("text=238");
-  check(true, "cálculo en vivo de la receta (238 kcal)");
+  await page.fill("input[aria-label='Cantidad (ml) de Aceite de oliva']", "10");
+  // 60 g × 250/100 + 10 ml de aceite (×0,915 g/ml = 9,15 g) × 884/100 = 150 + 80,9 = 231
+  await page.waitForSelector("text=231");
+  check(true, "cálculo en vivo de la receta (231 kcal, aceite en ml)");
   await page.click("button:has-text('Guardar receta')");
   await page.waitForURL(/\/recetario\/[0-9a-f-]{36}/, { waitUntil: "commit" });
   await page.waitForSelector("h1:has-text('Tostada E2E')");
-  check((await page.textContent("main")).includes("238"), "receta guardada con sus valores");
+  check((await page.textContent("main")).includes("231"), "receta guardada con sus valores");
   await page.click("button:has-text('Duplicar')");
   await page.waitForURL("**/editar?duplicada=1", { waitUntil: "commit" });
   check((await page.inputValue("#r_name")) === "Tostada E2E (copia)", "receta duplicada");
-  await page.fill("input[aria-label='Gramos de Pan de espelta E2E']", "120");
+  await page.fill("input[aria-label='Cantidad (g) de Pan de espelta E2E']", "120");
   await page.click("button:has-text('Guardar cambios')");
   await page.waitForSelector("h1:has-text('Tostada E2E (copia)')");
-  check((await page.textContent("main")).includes("388"), "edición recalcula (388 kcal)");
+  check((await page.textContent("main")).includes("381"), "edición recalcula (381 kcal)");
   await page.click("button[aria-label='Eliminar receta']");
   await page.click("button:has-text('Eliminar') >> nth=-1");
   await page.waitForURL("**/recetario?eliminada=1", { waitUntil: "commit" });

@@ -53,7 +53,7 @@ export default async function DashboardPage() {
       .limit(50),
   ]);
   // Lo que los pacientes han hecho desde su portal y aún no se ha revisado
-  const [{ data: prefRows }, { data: consentRows }, { data: selfMeasures }] = await Promise.all([
+  const [{ data: prefRows }, { data: consentRows }, { data: selfMeasures }, { data: apptResponses }] = await Promise.all([
     supabase.from("patient_preferences").select("patient_id, updated_at, reviewed_at, patient:patients(first_name, last_name)"),
     supabase
       .from("consents")
@@ -69,6 +69,15 @@ export default async function DashboardPage() {
       .eq("source", "patient")
       .is("reviewed_at", null)
       .order("measured_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("appointments")
+      .select("id, starts_at, patient_response, patient_responded_at, patient_message, patient:patients(first_name, last_name)")
+      .not("patient_response", "is", null)
+      .is("response_reviewed_at", null)
+      .neq("status", "cancelada")
+      .gte("starts_at", new Date(now.getTime() - 86_400_000).toISOString())
+      .order("patient_responded_at", { ascending: false })
       .limit(30),
   ]);
   type Who = { first_name: string; last_name: string } | null;
@@ -101,6 +110,23 @@ export default async function DashboardPage() {
       what: `Ha registrado una medición${m.weight_kg != null ? ` (${String(m.weight_kg).replace(".", ",")} kg)` : ""}`,
       when: m.measured_at,
       tone: "info",
+    });
+  }
+  for (const a of apptResponses ?? []) {
+    const when = formatLongDate(a.starts_at, tz);
+    const time = zonedParts(a.starts_at, tz).time;
+    attention.push({
+      key: `a-${a.id}`,
+      kind: "appointment",
+      id: a.id,
+      href: `/agenda/${a.id}`,
+      who: name(a.patient as unknown as Who),
+      what:
+        a.patient_response === "no_puede"
+          ? `No puede asistir a la cita del ${when} a las ${time}${a.patient_message ? `: «${a.patient_message}»` : ""}`
+          : `Ha confirmado la cita del ${when} a las ${time}`,
+      when: a.patient_responded_at ?? a.starts_at,
+      tone: a.patient_response === "no_puede" ? "danger" : "info",
     });
   }
   const rank = { danger: 0, warning: 1, info: 2 } as const;

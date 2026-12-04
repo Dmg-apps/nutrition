@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppointmentResponse } from "@/components/portal/appointment-response";
 import { MetricChart } from "@/components/charts/metric-chart";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -82,15 +83,20 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
           {nextAppts.length === 0 ? (
             <p className="text-ink-muted">No tienes citas programadas.</p>
           ) : (
-            <ul className="grid gap-2">
+            <ul className="grid gap-3 divide-y divide-sand-100">
               {nextAppts.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 pt-3 first:pt-0">
                   <span className="font-medium">
                     {capitalizeFirst(new Date(a.starts_at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}
                   </span>
                   <span className="text-xs text-ink-muted">
                     {a.mode === "online" ? "Online" : a.mode === "telefono" ? "Por teléfono" : "Presencial"} · {a.duration_min} min
-                    {a.location && !a.meet_url ? ` · ${a.location}` : ""} · {a.status === "confirmada" ? "Confirmada" : "Pendiente de confirmar"}
+                    {a.location && !a.meet_url ? ` · ${a.location}` : ""} ·{" "}
+                    {a.status === "confirmada" ? (
+                      <span className="font-medium text-sage-700">Confirmada</span>
+                    ) : (
+                      <span className="font-medium text-warning-700">Pendiente de confirmar</span>
+                    )}
                     {a.meet_url && (
                       <>
                         {" · "}
@@ -100,6 +106,11 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
                       </>
                     )}
                   </span>
+                  {a.status === "pendiente" && (
+                    <div className="w-full">
+                      <AppointmentResponse id={a.id} response={a.patient_response} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

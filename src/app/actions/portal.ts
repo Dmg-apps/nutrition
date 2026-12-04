@@ -122,3 +122,24 @@ export async function setMyConsent(type: string, granted: boolean): Promise<Acti
   revalidatePath("/portal", "layout");
   return { ok: true, message: CONSENT_MESSAGES[type][granted ? 0 : 1] };
 }
+
+/** El paciente confirma una cita o avisa de que no puede asistir. */
+export async function respondToAppointment(appointmentId: string, response: "confirmada" | "no_puede", message?: string): Promise<ActionState> {
+  await requirePatient();
+  const parsed = z
+    .object({ id: z.uuid(), response: z.enum(["confirmada", "no_puede"]), message: z.string().trim().max(500).optional() })
+    .safeParse({ id: appointmentId, response, message });
+  if (!parsed.success) return { ok: false, message: "Datos no válidos." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("portal_respond_appointment", {
+    p_appointment: parsed.data.id,
+    p_response: parsed.data.response,
+    p_message: parsed.data.message ?? "",
+  });
+  if (error) return { ok: false, message: "No se pudo enviar tu respuesta. Es posible que la cita ya haya pasado o se haya cancelado." };
+  revalidatePath("/portal");
+  return {
+    ok: true,
+    message: parsed.data.response === "confirmada" ? "Cita confirmada. ¡Te esperamos!" : "Hemos avisado a tu nutricionista. Se pondrá en contacto contigo para buscar otra fecha.",
+  };
+}

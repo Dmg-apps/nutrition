@@ -10,6 +10,7 @@ const itemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("measurement"), id: z.uuid() }),
   z.object({ kind: z.literal("consent"), id: z.uuid() }),
   z.object({ kind: z.literal("preferences"), id: z.uuid() }),
+  z.object({ kind: z.literal("appointment"), id: z.uuid() }),
 ]);
 
 /** Marca como revisados uno o varios avisos de «Requiere tu atención». */
@@ -23,10 +24,12 @@ export async function markAttentionReviewed(items: unknown): Promise<ActionState
   const measurements = ids("measurement");
   const consents = ids("consent");
   const prefs = ids("preferences");
+  const appointments = ids("appointment");
   const results = await Promise.all([
     measurements.length ? supabase.from("measurements").update({ reviewed_at: now }).in("id", measurements) : null,
     consents.length ? supabase.from("consents").update({ acknowledged_at: now }).in("id", consents) : null,
     prefs.length ? supabase.from("patient_preferences").update({ reviewed_at: now }).in("patient_id", prefs) : null,
+    appointments.length ? supabase.from("appointments").update({ response_reviewed_at: now }).in("id", appointments) : null,
   ]);
   if (results.some((r) => r?.error)) return { ok: false, message: "No se pudo marcar como revisado." };
   revalidatePath("/dashboard");

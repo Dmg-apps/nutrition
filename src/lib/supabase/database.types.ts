@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "appointments": {
                   Row: {
-                    "cancelled_reason": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"duration_min": number,"ends_at": string,"google_event_id": string | null,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string | null,"meet_url": string | null,"mode": Database["public"]['Enums']["appointment_mode"],"notes": string | null,"patient_id": string,"reminder_channel": string | null,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
+                    "cancelled_reason": string | null,"clinic_id": string,"created_at": string,"created_by": string | null,"duration_min": number,"ends_at": string,"google_event_id": string | null,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string | null,"meet_url": string | null,"mode": Database["public"]['Enums']["appointment_mode"],"notes": string | null,"patient_id": string,"patient_message": string | null,"patient_responded_at": string | null,"patient_response": string | null,"reminder_channel": string | null,"reminder_sent_at": string | null,"response_reviewed_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancelled_reason"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at": string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id": string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "cancelled_reason"?: string | null,"clinic_id": string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at": string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id": string,"patient_message"?: string | null,"patient_responded_at"?: string | null,"patient_response"?: string | null,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"response_reviewed_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Update: {
-                    "cancelled_reason"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at"?: string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id"?: string,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
+                    "cancelled_reason"?: string | null,"clinic_id"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"ends_at"?: string,"google_event_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["appointment_kind"],"location"?: string | null,"meet_url"?: string | null,"mode"?: Database["public"]['Enums']["appointment_mode"],"notes"?: string | null,"patient_id"?: string,"patient_message"?: string | null,"patient_responded_at"?: string | null,"patient_response"?: string | null,"reminder_channel"?: string | null,"reminder_sent_at"?: string | null,"response_reviewed_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["appointment_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -486,8 +486,11 @@ isOneToOne: false
                            },
 "portal_appointments":
 { Args: Record<PropertyKey, never>; Returns: {
-              "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"meet_url": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"]
+              "duration_min": number,"id": string,"kind": Database["public"]['Enums']["appointment_kind"],"location": string,"meet_url": string,"mode": Database["public"]['Enums']["appointment_mode"],"starts_at": string,"status": Database["public"]['Enums']["appointment_status"],"patient_response": string | null
             }[]
+                           },
+"portal_respond_appointment":
+{ Args: { p_appointment: string; p_response: string; p_message?: string }; Returns: undefined
                            },
 "portal_measurement_status":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -77,6 +77,15 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
           </a>
         </Alert>
       )}
+      {a.patient_response === "no_puede" && a.status !== "cancelada" && (
+        <Alert tone="danger" className="mb-6" title="El paciente no puede asistir">
+          Avisó el {formatLongDate(a.patient_responded_at ?? a.updated_at, tz)}
+          {a.patient_message ? `: «${a.patient_message}».` : "."} Cambia la fecha (tendrá que volver a confirmarla) o cancela la cita.
+        </Alert>
+      )}
+      {a.patient_response === "confirmada" && a.status === "confirmada" && (
+        <p className="mb-6 text-xs text-sage-700">Confirmada por el paciente desde su portal el {formatLongDate(a.patient_responded_at ?? a.updated_at, tz)}.</p>
+      )}
       {a.status === "cancelada" && a.cancelled_reason && (
         <Alert tone="warning" className="mb-6">
           Motivo de cancelación: {a.cancelled_reason}
