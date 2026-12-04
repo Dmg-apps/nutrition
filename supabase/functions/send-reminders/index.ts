@@ -94,6 +94,27 @@ Deno.serve(async (req) => {
     return new Response("No autorizado", { status: 401 });
   }
   const dryRun = new URL(req.url).searchParams.get("dry_run") === "1";
+  // Prueba de la configuración de correo: envía un mensaje a la propia cuenta remitente (nunca a pacientes).
+  if (new URL(req.url).searchParams.get("smtp_test") === "1") {
+    const user = env("SMTP_USER", "contact.nutrilife.app@gmail.com");
+    if (!env("SMTP_PASS")) return Response.json({ ok: false, error: "Falta el secreto SMTP_PASS" });
+    const client = new SMTPClient({
+      connection: { hostname: env("SMTP_HOST", "smtp.gmail.com"), port: Number(env("SMTP_PORT", "465")), tls: true, auth: { username: user, password: env("SMTP_PASS") } },
+    });
+    try {
+      await client.send({
+        from: `NutriLife <${user}>`,
+        to: user,
+        subject: "Prueba de recordatorios NutriLife",
+        content: "Si lees esto, los recordatorios de citas por correo están bien configurados.",
+      });
+      return Response.json({ ok: true, to: user });
+    } catch (e) {
+      return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      await client.close().catch(() => {});
+    }
+  }
   const sql = postgres(env("SUPABASE_DB_URL"), { prepare: false, max: 1 });
   const results: Array<{ id: string; channel: string | null; ok: boolean; error?: string }> = [];
   let smtp: SMTPClient | null = null;
