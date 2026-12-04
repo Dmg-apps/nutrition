@@ -3,14 +3,15 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/misc";
 import { requirePatient } from "@/lib/auth";
-import { formatShoppingQty, shoppingList } from "@/lib/diet/plan";
+import { defaultPeriod, formatShoppingQty, isShoppingPeriod, periodLabel, SHOPPING_PERIODS, shoppingBlocks } from "@/lib/diet/plan";
+import { formatQty, type Measurable } from "@/lib/nutrition/units";
 import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
 import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
 import { labelOf } from "@/lib/patients/constants";
 import { createClient } from "@/lib/supabase/server";
 import { PlanPdfButton } from "@/components/pdf/pdf-download";
 import { buildPlanPdfData, getBranding } from "@/lib/pdf/data";
-import { cn, formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mi plan" };
 
@@ -22,14 +23,14 @@ interface Recs {
   observaciones?: string;
 }
 
-export default async function PortalPlanPage({ searchParams }: { searchParams: Promise<{ dia?: string; vista?: string }> }) {
+export default async function PortalPlanPage({ searchParams }: { searchParams: Promise<{ dia?: string; vista?: string; periodo?: string; bloque?: string }> }) {
   const user = await requirePatient();
   const sp = await searchParams;
   const supabase = await createClient();
   // RLS: solo planes aprobados del propio paciente.
   const { data: plan } = await supabase
     .from("diet_plans")
-    .select("id, title, days, start_date, approved_at, created_at, requirements, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category, kcal, protein_g, carbs_g, fat_g)))")
+    .select("id, title, days, start_date, approved_at, created_at, requirements, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category, kcal, protein_g, carbs_g, fat_g, unit, density_g_ml)))")
     .eq("status", "aprobado")
     .order("approved_at", { ascending: false })
     .limit(1)
@@ -48,9 +49,17 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
   const view = sp.vista === "compra" || sp.vista === "consejos" ? sp.vista : "menu";
   const day = Math.min(plan.days - 1, Math.max(0, Number(sp.dia ?? 0) || 0));
   const recs = (plan.recommendations ?? {}) as Recs;
-  const shopping = shoppingList(
-    meals.flatMap((m) => m.diet_plan_items.map((i) => ({ food: i.food as unknown as { id: string; name: string; category: string }, grams: Number(i.grams) }))),
+  const period = isShoppingPeriod(sp.periodo) ? sp.periodo : defaultPeriod(plan.days);
+  const blocks = shoppingBlocks(
+    meals.flatMap((m) =>
+      m.diet_plan_items.map((i) => ({ day: m.day_index, food: i.food as unknown as { id: string; name: string; category: string } & Measurable, grams: Number(i.grams) })),
+    ),
+    plan.days,
+    period,
   );
+  const blockIdx = Math.min(blocks.length - 1, Math.max(0, Number(sp.bloque ?? 0) || 0));
+  const currentBlock = blocks[blockIdx];
+  const shopping = currentBlock.rows;
   const tab = (active: boolean) => cn("-mb-px border-b-2 py-2 text-[13px] font-medium", active ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink");
 
   return (
@@ -109,7 +118,7 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
                           {(i.food as unknown as { name: string }).name}
                           {i.note && <span className="text-ink-muted"> · {i.note}</span>}
                         </span>
-                        <span className="tabular text-ink-muted">{formatNumber(i.grams)} g</span>
+                        <span className="tabular text-ink-muted">{formatQty(Number(i.grams), i.food as unknown as Measurable)}</span>
                       </li>
                     ))}
                 </ul>
@@ -156,6 +165,40 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
       )}
 
       {view === "compra" && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-ink-muted">
+            Cantidades en crudo para {periodLabel(period)}
+            {currentBlock.repeated ? `; tu plan de ${plan.days} días se repite hasta cubrirlo` : ""}.
+          </p>
+          <div role="radiogroup" aria-label="Periodo" className="inline-flex rounded-lg border border-sand-200 bg-white p-0.5">
+            {SHOPPING_PERIODS.map((p) => (
+              <a
+                key={p.key}
+                href={`/portal/plan?vista=compra&periodo=${p.key}`}
+                role="radio"
+                aria-checked={period === p.key}
+                className={cn("rounded-md px-3 py-1 text-xs font-medium", period === p.key ? "bg-ink text-white" : "text-ink-muted hover:text-ink")}
+              >
+                {p.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+      {view === "compra" && blocks.length > 1 && (
+        <div className="flex flex-wrap gap-1">
+          {blocks.map((b, i) => (
+            <a
+              key={b.from}
+              href={`/portal/plan?vista=compra&periodo=${period}&bloque=${i}`}
+              className={cn("rounded-md border px-3 py-1 text-xs font-medium", i === blockIdx ? "border-ink bg-ink text-white" : "border-sand-200 bg-white text-ink-soft hover:border-sand-300")}
+            >
+              {b.from === b.to ? `Día ${b.from}` : `Días ${b.from}–${b.to}`}
+            </a>
+          ))}
+        </div>
+      )}
+      {view === "compra" && (
         <div className="grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-sand-200 sm:grid-cols-2">
           {[...new Set(shopping.map((s) => s.category))].map((cat) => (
             <section key={cat} className="bg-white p-4">
@@ -166,7 +209,7 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
                   .map((s) => (
                     <li key={s.foodId} className="flex justify-between gap-3">
                       <span>{s.name}</span>
-                      <span className="tabular text-ink-muted">{formatShoppingQty(s.grams)}</span>
+                      <span className="tabular text-ink-muted">{formatShoppingQty(s.grams, s)}</span>
                     </li>
                   ))}
               </ul>

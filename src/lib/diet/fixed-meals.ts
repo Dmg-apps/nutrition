@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { totalsFor } from "@/lib/nutrition/recipes";
 import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
+import { formatQty } from "@/lib/nutrition/units";
 import { allowedFoods, exclusionReason, type PatientConstraints, type PlanItem } from "./plan";
 
 export const MEAL_SLOTS = ["desayuno", "media_manana", "comida", "merienda", "cena", "recena"] as const satisfies readonly MealSlot[];
@@ -16,7 +17,16 @@ export const fixedMealSchema = z.object({
   /** true: se respetan los gramos exactos; false: se ajustan a las kcal de esa comida. */
   exact: z.boolean(),
   items: z
-    .array(z.object({ food_id: z.uuid(), name: z.string().max(160), grams: z.number().gt(0).max(1500) }))
+    .array(
+      z.object({
+        food_id: z.uuid(),
+        name: z.string().max(160),
+        grams: z.number().gt(0).max(1500),
+        /** Copia de la unidad del alimento, solo para mostrar la cantidad (g o ml). */
+        unit: z.enum(["g", "ml"]).optional(),
+        density_g_ml: z.number().min(0.5).max(2).optional(),
+      }),
+    )
     .min(1, "Añade al menos un alimento")
     .max(15),
 });
@@ -50,7 +60,7 @@ export function parseFixedMealRequests(raw: unknown): FixedMealRequest[] {
 
 /** Texto legible: "Café con leche y tostadas: leche semidesnatada 200 g, pan integral 60 g". */
 export function describeFixedMeal(m: FixedMeal): string {
-  return `${m.title}: ${m.items.map((i) => `${i.name.toLowerCase()} ${i.grams} g`).join(", ")}`;
+  return `${m.title}: ${m.items.map((i) => `${i.name.toLowerCase()} ${formatQty(i.grams, i)}`).join(", ")}`;
 }
 
 export function sortBySlot<T extends { slot: MealSlot }>(list: T[]): T[] {

@@ -1,5 +1,6 @@
 "use client";
 
+import { fromDisplayQty, unitLabel } from "@/lib/nutrition/units";
 import { GripVertical, ImagePlus, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -38,6 +39,8 @@ const parseGrams = (g: string) => {
   const n = Number(g.replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
+/** Gramos reales de un ingrediente (la cantidad se escribe en g o en ml según el alimento). */
+const gramsOf = (i: { grams: string; food: FoodHit }) => fromDisplayQty(parseGrams(i.grams), i.food);
 
 export function RecipeForm({
   action,
@@ -58,7 +61,7 @@ export function RecipeForm({
   const [photoPreview, setPhotoPreview] = useState<string | null>(initial?.photoUrl ?? null);
   const [removePhoto, setRemovePhoto] = useState(false);
 
-  const calcInput = ingredients.map((i) => ({ grams: parseGrams(i.grams), food: i.food }));
+  const calcInput = ingredients.map((i) => ({ grams: gramsOf(i), food: i.food }));
   const total = totalsFor(calcInput);
   const nServ = Math.max(1, Math.round(Number(servings) || 1));
   const perServing = rounded(divide(total, nServ));
@@ -86,7 +89,7 @@ export function RecipeForm({
     if (!current.includes(t)) setTags([...current, t].join(", "));
   }
 
-  const payload = JSON.stringify(ingredients.map((i) => ({ food_id: i.food.id, grams: parseGrams(i.grams), note: i.note })));
+  const payload = JSON.stringify(ingredients.map((i) => ({ food_id: i.food.id, grams: Math.round(gramsOf(i) * 10) / 10, note: i.note })));
   const ingredientError = e.ingredients?.[0] ?? Object.entries(e).find(([k]) => k.startsWith("ingredients."))?.[1]?.[0];
 
   return (
@@ -129,7 +132,7 @@ export function RecipeForm({
                 <tr>
                   <th className="w-8" />
                   <th className="py-2 pr-3 font-medium">Alimento</th>
-                  <th className="w-24 px-2 py-2 font-medium">Gramos</th>
+                  <th className="w-24 px-2 py-2 font-medium">Cantidad</th>
                   <th className="px-2 py-2 font-medium">Nota</th>
                   <th className="w-16 px-2 py-2 text-right font-medium">kcal</th>
                   <th className="w-32 whitespace-nowrap px-2 py-2 text-right font-medium">P · H · G</th>
@@ -138,7 +141,7 @@ export function RecipeForm({
               </thead>
               <tbody className="divide-y divide-sand-200">
                 {ingredients.map((ing, idx) => {
-                  const g = parseGrams(ing.grams);
+                  const g = gramsOf(ing);
                   const f = g / 100;
                   return (
                     <tr key={ing.key}>
@@ -161,14 +164,17 @@ export function RecipeForm({
                         </p>
                       </td>
                       <td className="px-2 py-2">
-                        <Input
-                          aria-label={`Gramos de ${ing.food.name}`}
-                          inputMode="decimal"
-                          value={ing.grams}
-                          onChange={(ev) => update(ing.key, { grams: ev.target.value })}
-                          aria-invalid={g <= 0}
-                          className="tabular h-8"
-                        />
+                        <div className="relative">
+                          <Input
+                            aria-label={`Cantidad (${unitLabel(ing.food)}) de ${ing.food.name}`}
+                            inputMode="decimal"
+                            value={ing.grams}
+                            onChange={(ev) => update(ing.key, { grams: ev.target.value })}
+                            aria-invalid={g <= 0}
+                            className="tabular h-8 pr-7"
+                          />
+                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">{unitLabel(ing.food)}</span>
+                        </div>
                       </td>
                       <td className="px-2 py-2">
                         <Input

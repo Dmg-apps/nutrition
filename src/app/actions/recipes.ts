@@ -29,6 +29,8 @@ export interface FoodHit {
   salt_g: number | null;
   allergens: string[];
   clinic_id: string | null;
+  unit: string;
+  density_g_ml: number;
 }
 
 /** Búsqueda de alimentos (catálogo base + propios) para el editor de recetas. */
@@ -184,6 +186,7 @@ const foodSchema = z
     fiber_g: optionalNumber(0, 100, "Fibra").transform((v) => v ?? 0),
     salt_g: optionalNumber(0, 100, "Sal"),
     allergens: z.array(z.enum(values(ALLERGEN_OPTIONS))).default([]),
+    unit: z.enum(["g", "ml"]).default("g"),
   })
   .superRefine((f, ctx) => {
     if (f.protein_g + f.carbs_g + f.fat_g + f.fiber_g > 100) {

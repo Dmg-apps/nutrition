@@ -12,13 +12,17 @@ import { Input, Select } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { MEAL_SLOTS, sortBySlot, type FixedMeal, type FixedMealRequest } from "@/lib/diet/fixed-meals";
 import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
+import { fromDisplayQty, qtyText } from "@/lib/nutrition/units";
 
 interface EditorItem {
   key: string;
   food_id: string;
   name: string;
+  /** Cantidad en la unidad del alimento (g o ml). */
   grams: string;
   kcal: number | null;
+  unit: "g" | "ml";
+  density_g_ml: number;
 }
 interface EditorMeal {
   key: string;
@@ -31,18 +35,19 @@ interface EditorMeal {
 let seq = 0;
 const key = () => `k${++seq}`;
 const num = (v: string) => Number(v.replace(",", "."));
+const gramsOf = (i: EditorItem) => fromDisplayQty(num(i.grams), i);
 
 /** Comidas fijas en la ficha: el generador de dietas las pone siempre en ese momento del día. */
 export function FixedMealsEditor({
   patientId,
   initial,
-  kcalPer100g,
+  foods,
   requests,
 }: {
   patientId: string;
   initial: FixedMeal[];
-  /** kcal/100 g de los alimentos ya guardados, para mostrar la energía. */
-  kcalPer100g: Record<string, number>;
+  /** Datos actuales de los alimentos guardados (energía y unidad). */
+  foods: Record<string, { kcal: number; unit: string; density_g_ml: number }>;
   requests: FixedMealRequest[];
 }) {
   const [meals, setMeals] = useState<EditorMeal[]>(() =>
@@ -51,7 +56,11 @@ export function FixedMealsEditor({
       slot: m.slot,
       title: m.title,
       exact: m.exact,
-      items: m.items.map((i) => ({ key: key(), food_id: i.food_id, name: i.name, grams: String(i.grams), kcal: kcalPer100g[i.food_id] ?? null })),
+      items: m.items.map((i) => {
+        const f = foods[i.food_id];
+        const meta = { unit: (f?.unit === "ml" ? "ml" : "g") as "g" | "ml", density_g_ml: f ? Number(f.density_g_ml) : 1 };
+        return { key: key(), food_id: i.food_id, name: i.name, grams: qtyText(i.grams, meta), kcal: f ? Number(f.kcal) : null, ...meta };
+      }),
     })),
   );
   const [dirty, setDirty] = useState(false);
@@ -75,7 +84,13 @@ export function FixedMealsEditor({
         slot: m.slot,
         title: m.title.trim(),
         exact: m.exact,
-        items: m.items.map((i) => ({ food_id: i.food_id, name: i.name, grams: num(i.grams) })),
+        items: m.items.map((i) => ({
+          food_id: i.food_id,
+          name: i.name,
+          grams: Math.round(gramsOf(i) * 10) / 10,
+          unit: i.unit,
+          density_g_ml: i.density_g_ml,
+        })),
       }));
       const r = await saveFixedMeals(patientId, payload);
       (r.ok ? toast.success : toast.error)(r.message);
@@ -106,7 +121,7 @@ export function FixedMealsEditor({
       {meals.length === 0 && <p className="text-[13px] text-ink-faint">Sin comidas fijas. El generador propondrá todas las comidas.</p>}
 
       {meals.map((m) => {
-        const kcal = m.items.reduce((a, i) => a + (i.kcal != null ? (i.kcal * num(i.grams)) / 100 : 0), 0);
+        const kcal = m.items.reduce((a, i) => a + (i.kcal != null ? (i.kcal * gramsOf(i)) / 100 : 0), 0);
         return (
           <section key={m.key} className="rounded-lg border border-sand-200">
             <header className="flex flex-wrap items-center gap-2 border-b border-sand-200 px-3 py-2">
@@ -153,12 +168,12 @@ export function FixedMealsEditor({
                         <Input
                           value={i.grams}
                           inputMode="decimal"
-                          aria-label={`Gramos de ${i.name}`}
+                          aria-label={`Cantidad (${i.unit}) de ${i.name}`}
                           aria-invalid={!(num(i.grams) > 0)}
                           onChange={(e) => update(m.key, (x) => ({ ...x, items: x.items.map((y) => (y.key === i.key ? { ...y, grams: e.target.value } : y)) }))}
                           className="tabular h-7 pr-6"
                         />
-                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">g</span>
+                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">{i.unit}</span>
                       </div>
                       <button
                         type="button"
@@ -177,7 +192,7 @@ export function FixedMealsEditor({
                   update(m.key, (x) =>
                     x.items.some((y) => y.food_id === f.id)
                       ? x
-                      : { ...x, items: [...x.items, { key: key(), food_id: f.id, name: f.name, grams: "100", kcal: Number(f.kcal) }] },
+                      : { ...x, items: [...x.items, { key: key(), food_id: f.id, name: f.name, grams: "100", kcal: Number(f.kcal), unit: f.unit === "ml" ? "ml" : "g", density_g_ml: Number(f.density_g_ml) || 1 }] },
                   )
                 }
               />

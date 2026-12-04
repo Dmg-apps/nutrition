@@ -52,8 +52,14 @@ export function FoodForm() {
             ))}
           </Select>
         </Field>
+        <Field label="Se mide en" htmlFor="f_unit" hint="Las bebidas y aceites se muestran en ml (1 ml ≈ 1 g).">
+          <Select id="f_unit" name="unit" defaultValue="g">
+            <option value="g">Gramos (g)</option>
+            <option value="ml">Mililitros (ml)</option>
+          </Select>
+        </Field>
       </div>
-      <p className="text-xs font-medium text-ink-soft">Valores por 100 g (copia la etiqueta nutricional)</p>
+      <p className="text-xs font-medium text-ink-soft">Valores por 100 g o 100 ml (copia la etiqueta nutricional)</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {num("kcal", "Energía (kcal)", true)}
         {num("protein_g", "Proteínas (g)", true)}

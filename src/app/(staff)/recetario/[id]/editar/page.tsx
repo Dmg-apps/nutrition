@@ -1,3 +1,4 @@
+import { qtyText } from "@/lib/nutrition/units";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { saveRecipe } from "@/app/actions/recipes";
@@ -38,7 +39,7 @@ export default async function EditRecipePage({
           notes: recipe.notes,
           tags: recipe.tags,
           photoUrl: recipe.photo_path ? (photos[recipe.photo_path] ?? null) : null,
-          ingredients: recipe.recipe_ingredients.map((i) => ({ key: i.id, food: i.food, grams: String(Number(i.grams)), note: i.note ?? "" })),
+          ingredients: recipe.recipe_ingredients.map((i) => ({ key: i.id, food: i.food, grams: qtyText(Number(i.grams), i.food), note: i.note ?? "" })),
         }}
       />
     </>

@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input, Select, Textarea } from "@/components/ui/form";
 import { Alert } from "@/components/ui/misc";
-import { deviationPct, formatShoppingQty, shoppingList } from "@/lib/diet/plan";
+import { defaultPeriod, deviationPct, formatShoppingQty, periodLabel, SHOPPING_PERIODS, shoppingBlocks, type ShoppingBlock, type ShoppingPeriod } from "@/lib/diet/plan";
+import { formatQty, fromDisplayQty, qtyText, unitLabel } from "@/lib/nutrition/units";
 import { totalsFor } from "@/lib/nutrition/recipes";
 import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
 import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
@@ -21,6 +22,7 @@ import { cn, formatNumber } from "@/lib/utils";
 export interface EditorItem {
   key: string;
   food: FoodHit;
+  /** Cantidad en la unidad del alimento (g o ml), tal como se escribe. */
   grams: string;
   note: string;
 }
@@ -60,6 +62,9 @@ const num = (g: string) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 const key = () => crypto.randomUUID();
+/** Gramos reales de una línea (convierte ml → g en líquidos). */
+const gramsOf = (i: EditorItem) => fromDisplayQty(num(i.grams), i.food);
+
 
 export function PlanEditor({
   planId,
@@ -103,7 +108,7 @@ export function PlanEditor({
       title: m.title,
       recipe_id: m.recipe_id,
       target_kcal: m.target_kcal,
-      items: m.items.filter((i) => num(i.grams) > 0).map((i) => ({ food_id: i.food.id, grams: num(i.grams), note: i.note })),
+      items: m.items.filter((i) => num(i.grams) > 0).map((i) => ({ food_id: i.food.id, grams: Math.round(gramsOf(i) * 10) / 10, note: i.note })),
     })),
     recommendations: {
       ...recs,
@@ -122,8 +127,12 @@ export function PlanEditor({
     return r.ok;
   }
 
-  const allItems = meals.flatMap((m) => m.items.map((i) => ({ food: i.food, grams: num(i.grams) })));
-  const shopping = useMemo(() => shoppingList(allItems), [allItems]);
+  const [period, setPeriod] = useState<ShoppingPeriod>(defaultPeriod(days));
+  const [block, setBlock] = useState(0);
+  const allItems = meals.flatMap((m) => m.items.map((i) => ({ day: m.day_index, food: i.food, grams: gramsOf(i) })));
+  const blocks = useMemo(() => shoppingBlocks(allItems, days, period), [allItems, days, period]);
+  const current = blocks[Math.min(block, blocks.length - 1)];
+  const shopping = current.rows;
 
   const dayTabs = Array.from({ length: days }, (_, d) => String(d));
 
@@ -242,10 +251,22 @@ export function PlanEditor({
 
       {tab === "compra" && (
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-white">
-          <div className="border-b border-sand-200 px-4 py-3">
-            <p className="text-[13px] font-semibold">Lista de la compra · {days} días</p>
-            <p className="text-xs text-ink-muted">Cantidades totales en crudo, agrupadas por sección. Se actualiza al editar el plan.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand-200 px-4 py-3">
+            <div>
+              <p className="text-[13px] font-semibold">Lista de la compra · {periodLabel(period)}</p>
+              <p className="text-xs text-ink-muted">
+                Cantidades totales en crudo, agrupadas por sección{current.repeated ? `; el plan de ${days} días se repite hasta cubrir el periodo` : ""}.
+              </p>
+            </div>
+            <PeriodToggle
+              value={period}
+              onChange={(p) => {
+                setPeriod(p);
+                setBlock(0);
+              }}
+            />
           </div>
+          <BlockTabs blocks={blocks} value={block} onChange={setBlock} />
           {shopping.length === 0 ? (
             <p className="p-6 text-center text-xs text-ink-muted">El plan aún no tiene alimentos.</p>
           ) : (
@@ -259,7 +280,7 @@ export function PlanEditor({
                       .map((s) => (
                         <li key={s.foodId} className="flex justify-between gap-3">
                           <span>{s.name}</span>
-                          <span className="tabular text-ink-muted">{formatShoppingQty(s.grams)}</span>
+                          <span className="tabular text-ink-muted">{formatShoppingQty(s.grams, s)}</span>
                         </li>
                       ))}
                   </ul>
@@ -269,6 +290,46 @@ export function PlanEditor({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Si el plan es más largo que el periodo: una lista por bloque de días (Días 1–7, 8–14…). */
+export function BlockTabs({ blocks, value, onChange }: { blocks: ShoppingBlock[]; value: number; onChange: (i: number) => void }) {
+  if (blocks.length < 2) return null;
+  return (
+    <div className="flex flex-wrap gap-1 border-b border-sand-200 px-4 py-2" role="tablist" aria-label="Días">
+      {blocks.map((b, i) => (
+        <button
+          key={b.from}
+          type="button"
+          role="tab"
+          aria-selected={value === i}
+          onClick={() => onChange(i)}
+          className={cn("rounded-md border px-2.5 py-1 text-xs font-medium", value === i ? "border-ink bg-ink text-white" : "border-sand-200 text-ink-soft hover:border-sand-300")}
+        >
+          {b.from === b.to ? `Día ${b.from}` : `Días ${b.from}–${b.to}`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function PeriodToggle({ value, onChange }: { value: ShoppingPeriod; onChange: (p: ShoppingPeriod) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Periodo de la lista de la compra" className="inline-flex rounded-lg border border-sand-200 p-0.5">
+      {SHOPPING_PERIODS.map((p) => (
+        <button
+          key={p.key}
+          type="button"
+          role="radio"
+          aria-checked={value === p.key}
+          onClick={() => onChange(p.key)}
+          className={cn("rounded-md px-3 py-1 text-xs font-medium", value === p.key ? "bg-ink text-white" : "text-ink-muted hover:text-ink")}
+        >
+          {p.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -325,7 +386,7 @@ function DayView({
   onCopyDay: (to: number) => void;
   days: number;
 }) {
-  const t = totalsFor(meals.flatMap((m) => m.items.map((i) => ({ food: i.food, grams: num(i.grams) }))));
+  const t = totalsFor(meals.flatMap((m) => m.items.map((i) => ({ food: i.food, grams: gramsOf(i) }))));
   const [copyTo, setCopyTo] = useState("");
   return (
     <div className="grid gap-4">
@@ -424,7 +485,7 @@ function MealCard({
   onRemove: (ik: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const t = totalsFor(meal.items.map((i) => ({ food: i.food, grams: num(i.grams) })));
+  const t = totalsFor(meal.items.map((i) => ({ food: i.food, grams: gramsOf(i) })));
   const outside = outsideWindow(meal.meal_time.slice(0, 5), window);
 
   return (
@@ -463,7 +524,7 @@ function MealCard({
         <table className="w-full text-[13px]">
           <tbody className="divide-y divide-sand-100">
             {meal.items.map((i) => {
-              const g = num(i.grams);
+              const g = gramsOf(i);
               const f = g / 100;
               return (
                 <tr key={i.key}>
@@ -473,7 +534,7 @@ function MealCard({
                   </td>
                   <td className="w-24 px-2 py-1.5">
                     {readOnly ? (
-                      <span className="tabular">{formatNumber(g)} g</span>
+                      <span className="tabular">{formatQty(g, i.food)}</span>
                     ) : (
                       <div className="relative">
                         <Input
@@ -481,10 +542,10 @@ function MealCard({
                           inputMode="decimal"
                           onChange={(e) => onItem(i.key, { grams: e.target.value })}
                           className="tabular h-7 pr-6"
-                          aria-label={`Gramos de ${i.food.name}`}
+                          aria-label={`Cantidad (${unitLabel(i.food)}) de ${i.food.name}`}
                           aria-invalid={g <= 0}
                         />
-                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">g</span>
+                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-muted">{unitLabel(i.food)}</span>
                       </div>
                     )}
                   </td>
@@ -524,7 +585,7 @@ function MealCard({
                     onChange={(e) => {
                       const r = recipes.find((x) => x.id === e.target.value);
                       if (!r) return;
-                      onAdd(r.ingredients.map((ing) => ({ key: key(), food: ing.food, grams: String(Math.round((Number(ing.grams) / r.servings) * 10) / 10), note: ing.note ?? "" })));
+                      onAdd(r.ingredients.map((ing) => ({ key: key(), food: ing.food, grams: qtyText(Number(ing.grams) / r.servings, ing.food), note: ing.note ?? "" })));
                       onMeal({ recipe_id: r.id, title: meal.title === MEAL_LABEL[meal.slot] || !meal.title ? r.name : meal.title });
                     }}
                     className="h-8 w-48"

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { FoodHit } from "@/app/actions/recipes";
 import { PlanEditor, type EditorMeal, type Recs, type RecipeOption } from "@/components/diets/plan-editor";
 import { PlanMetaForm } from "@/components/diets/plan-meta-form";
+import { qtyText } from "@/lib/nutrition/units";
 import { PlanPdfButton } from "@/components/pdf/pdf-download";
 import { buildPlanPdfData, getBranding } from "@/lib/pdf/data";
 import { FlashToast } from "@/components/patients/flash-toast";
@@ -59,7 +60,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       target_kcal: m.target_kcal == null ? null : Number(m.target_kcal),
       items: [...m.diet_plan_items]
         .sort((a, b) => a.position - b.position)
-        .map((i) => ({ key: i.id, food: i.food as unknown as FoodHit, grams: String(Number(i.grams)), note: i.note ?? "" })),
+        .map((i) => ({ key: i.id, food: i.food as unknown as FoodHit, grams: qtyText(Number(i.grams), i.food as unknown as FoodHit), note: i.note ?? "" })),
     }));
   const rec = (plan.recommendations ?? {}) as Partial<Recs>;
   const recs: Recs = {

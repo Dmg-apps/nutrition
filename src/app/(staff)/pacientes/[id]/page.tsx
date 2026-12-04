@@ -93,8 +93,8 @@ export default async function PatientPage({ params, searchParams }: Params) {
     .limit(3);
   const fixedMeals = parseFixedMeals(patient.fixed_meals);
   const fixedFoodIds = [...new Set(fixedMeals.flatMap((m) => m.items.map((i) => i.food_id)))];
-  const { data: fixedFoods } = fixedFoodIds.length ? await supabase.from("foods").select("id, kcal").in("id", fixedFoodIds) : { data: [] };
-  const fixedKcal = Object.fromEntries((fixedFoods ?? []).map((f) => [f.id, Number(f.kcal)]));
+  const { data: fixedFoods } = fixedFoodIds.length ? await supabase.from("foods").select("id, kcal, unit, density_g_ml").in("id", fixedFoodIds) : { data: [] };
+  const fixedFoodMeta = Object.fromEntries((fixedFoods ?? []).map((f) => [f.id, { kcal: Number(f.kcal), unit: f.unit, density_g_ml: Number(f.density_g_ml) }]));
   // Solicitudes del portal aún sin revisar que no coinciden ya con lo configurado en la ficha.
   const prefsPending = !!declaredPrefs && (!declaredPrefs.reviewed_at || declaredPrefs.reviewed_at < declaredPrefs.updated_at);
   const fixedRequests = prefsPending
@@ -235,7 +235,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
             </Section>
             <Section title="Comidas fijas">
               <p className="mb-3 text-xs text-ink-muted">Lo que el paciente quiere comer siempre. El generador de dietas las pone todos los días en ese momento.</p>
-              <FixedMealsEditor patientId={patient.id} initial={fixedMeals} kcalPer100g={fixedKcal} requests={fixedRequests} />
+              <FixedMealsEditor patientId={patient.id} initial={fixedMeals} foods={fixedFoodMeta} requests={fixedRequests} />
             </Section>
             <Section title={patient.sex === "female" ? "Salud de la mujer" : "Salud del hombre"}>
               <PropertyList>

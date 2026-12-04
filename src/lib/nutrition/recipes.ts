@@ -14,6 +14,9 @@ export interface FoodComposition {
   salt_g: number | null;
   allergens: string[];
   origin: "vegetal" | "lacteo" | "huevo" | "pescado" | "marisco" | "carne" | "miel";
+  /** "g" o "ml" (solo afecta a cómo se muestran las cantidades). */
+  unit?: string;
+  density_g_ml?: number;
 }
 
 export interface IngredientInput {

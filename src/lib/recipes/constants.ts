@@ -42,4 +42,4 @@ export const SUGGESTED_TAGS = ["Batch cooking", "Rápida", "Económica", "Sin ho
 
 /** Columnas de composición que necesita el cálculo. */
 export const FOOD_COMPOSITION_COLUMNS =
-  "id, name, category, origin, source, kcal, protein_g, carbs_g, sugars_g, fat_g, sat_fat_g, fiber_g, salt_g, allergens, clinic_id";
+  "id, name, category, origin, source, kcal, protein_g, carbs_g, sugars_g, fat_g, sat_fat_g, fiber_g, salt_g, allergens, clinic_id, unit, density_g_ml";

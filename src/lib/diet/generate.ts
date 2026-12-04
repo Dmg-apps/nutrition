@@ -203,12 +203,13 @@ export async function generateWithAi(input: {
     .filter(Boolean)
     .join("\n");
 
-  const user = [
+  const buildUser = (chunkDays: number, chunkIndex: number, chunks: number, previousTitles: string[]) => [
     "PERFIL (seudonimizado):",
     JSON.stringify(profile),
     "REQUERIMIENTOS DIARIOS (calculados por el motor, no los cambies):",
     JSON.stringify({ kcal: req.targetKcal, proteinas_g: req.proteinG, hidratos_g: req.carbsG, grasas_g: req.fatG, fibra_g: req.fiberG, agua_l: req.waterL }),
-    `HUECOS POR DÍA (${params.days} días):`,
+    chunks > 1 ? `BLOQUE ${chunkIndex + 1} DE ${chunks} de un plan de ${params.days} días.` : "",
+    `HUECOS POR DÍA (${chunkDays} días):`,
     JSON.stringify(aiSkeleton.map((s) => ({ slot: s.slot, hora: s.time, kcal: s.kcal }))),
     fixedBySlot.size
       ? `COMIDAS FIJAS (decididas por el profesional, se repiten todos los días; NO las propongas, pero tenlas en cuenta para variar y complementar el resto): ${[...fixedBySlot.values()]
@@ -226,20 +227,46 @@ export async function generateWithAi(input: {
     foodsTable,
     recipes.length ? "RECETAS PERMITIDAS (código|nombre|momentos|energía|tiempo):" : "",
     recipesTable,
+    previousTitles.length
+      ? `PLATOS YA USADOS EN BLOQUES ANTERIORES (no los repitas salvo que sea imprescindible; busca variedad real): ${previousTitles.join("; ")}.`
+      : "",
     aiSkeleton.length
-      ? `Devuelve days con day = 1..${params.days} y, en cada uno, exactamente estos slots: ${aiSkeleton.map((s) => s.slot).join(", ")}.`
+      ? `Devuelve days con day = 1..${chunkDays} y, en cada uno, exactamente estos slots: ${aiSkeleton.map((s) => s.slot).join(", ")}.`
       : "Todas las comidas son fijas: devuelve days como lista vacía y rellena solo recommendations.",
   ]
     .filter(Boolean)
     .join("\n");
 
-  const { data, model } = await chatJson<AiOutput>({ system, user, schema: AI_SCHEMA, schemaName: "plan_nutricional", temperature: 0.6, timeoutMs: 45_000 });
+  // Planes largos (15 días, 1 mes): la IA trabaja por bloques de hasta 7 días,
+  // en orden, recibiendo los platos ya usados para no repetirlos.
+  const CHUNK = 7;
+  const chunks = aiSkeleton.length ? Math.ceil(params.days / CHUNK) : 1;
+  const data: AiOutput = { days: [], recommendations: undefined as unknown as Recommendations };
+  let model = "";
+  for (let c = 0; c < chunks; c++) {
+    const chunkDays = aiSkeleton.length ? Math.min(CHUNK, params.days - c * CHUNK) : 0;
+    const previousTitles = [...new Set(data.days.flatMap((d) => d.meals.map((m) => m.title)).filter(Boolean))].slice(-80);
+    const res = await chatJson<AiOutput>({
+      system,
+      user: buildUser(chunkDays, c, chunks, previousTitles),
+      schema: AI_SCHEMA,
+      schemaName: "plan_nutricional",
+      temperature: 0.6,
+      timeoutMs: 45_000,
+    });
+    model = res.model;
+    if (c === 0) data.recommendations = res.data.recommendations;
+    for (let i = 0; i < chunkDays; i++) {
+      const day = res.data.days?.find((x) => x.day === i + 1) ?? res.data.days?.[i];
+      data.days.push({ day: c * CHUNK + i + 1, meals: day?.meals ?? [] });
+    }
+  }
 
   // 2. Post-proceso determinista y validación
   const meals: GeneratedMeal[] = [];
   let unknownCodes = 0;
   for (let d = 0; d < params.days; d++) {
-    const aiDay = data.days?.find((x) => x.day === d + 1) ?? data.days?.[d];
+    const aiDay = data.days.find((x) => x.day === d + 1);
     for (const slot of skeleton) {
       const fixed = fixedBySlot.get(slot.slot);
       if (fixed) {

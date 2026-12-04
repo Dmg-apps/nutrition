@@ -3,6 +3,8 @@
  * ajuste de cantidades, totales y lista de la compra. Sin IA.
  */
 import { totalsFor, type FoodComposition, type NutritionTotals } from "@/lib/nutrition/recipes";
+import type { Measurable } from "@/lib/nutrition/units";
+export { formatShoppingQty } from "@/lib/nutrition/units";
 
 export interface PlanFood extends FoodComposition {
   id: string;
@@ -101,18 +103,73 @@ export function deviationPct(actual: number, target: number): number {
   return Math.round(((actual - target) / target) * 100);
 }
 
-export interface ShoppingRow {
+export interface ShoppingRow extends Measurable {
   category: string;
   foodId: string;
   name: string;
   grams: number;
 }
 
+/** Periodos de la lista de la compra (el plan se repite hasta cubrirlos). */
+export const SHOPPING_PERIODS = [
+  { key: "semana", label: "1 semana", long: "1 semana (7 días)", days: 7 },
+  { key: "quincena", label: "15 días", long: "15 días", days: 15 },
+  { key: "mes", label: "1 mes", long: "1 mes (30 días)", days: 30 },
+] as const;
+export type ShoppingPeriod = (typeof SHOPPING_PERIODS)[number]["key"];
+
+export function periodDays(period: string | null | undefined): number {
+  return SHOPPING_PERIODS.find((p) => p.key === period)?.days ?? 7;
+}
+
+export function periodLabel(period: string | null | undefined): string {
+  return SHOPPING_PERIODS.find((p) => p.key === period)?.long ?? "1 semana (7 días)";
+}
+
+export function isShoppingPeriod(v: unknown): v is ShoppingPeriod {
+  return SHOPPING_PERIODS.some((p) => p.key === v);
+}
+
+/** Periodo por defecto: el que corresponde a la duración del plan. */
+export function defaultPeriod(planDays: number): ShoppingPeriod {
+  if (planDays >= 28) return "mes";
+  if (planDays >= 14) return "quincena";
+  return "semana";
+}
+
+/** Duraciones de plan que puede elegir el profesional. */
+export const PLAN_DURATIONS = [
+  { days: 1, label: "1 día" },
+  { days: 3, label: "3 días" },
+  { days: 7, label: "1 semana" },
+  { days: 15, label: "15 días" },
+  { days: 30, label: "1 mes" },
+] as const;
+
+export const FOLLOW_UP_OPTIONS = [
+  { value: "semanal", label: "Semanal", planDays: 7 },
+  { value: "quincenal", label: "Cada 15 días", planDays: 15 },
+  { value: "mensual", label: "Mensual", planDays: 30 },
+] as const;
+
+/** Escala la lista del plan (de `planDays` días) para cubrir `days` días. */
+export function scaleShoppingList(rows: ShoppingRow[], planDays: number, days: number): ShoppingRow[] {
+  const f = planDays > 0 ? days / planDays : 1;
+  return rows.map((r) => ({ ...r, grams: Math.round(r.grams * f) }));
+}
+
 /** Lista de la compra: suma los gramos de cada alimento en todo el plan, agrupada por categoría. */
-export function shoppingList(items: Array<{ food: { id: string; name: string; category: string }; grams: number }>): ShoppingRow[] {
+export function shoppingList(items: Array<{ food: { id: string; name: string; category: string } & Measurable; grams: number }>): ShoppingRow[] {
   const map = new Map<string, ShoppingRow>();
   for (const i of items) {
-    const row = map.get(i.food.id) ?? { category: i.food.category, foodId: i.food.id, name: i.food.name, grams: 0 };
+    const row = map.get(i.food.id) ?? {
+      category: i.food.category,
+      foodId: i.food.id,
+      name: i.food.name,
+      grams: 0,
+      unit: i.food.unit,
+      density_g_ml: i.food.density_g_ml,
+    };
     row.grams += Number(i.grams);
     map.set(i.food.id, row);
   }
@@ -121,11 +178,6 @@ export function shoppingList(items: Array<{ food: { id: string; name: string; ca
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name, "es"));
 }
 
-/** Cantidad legible para la compra: ≥ 1000 g en kg con un decimal. */
-export function formatShoppingQty(grams: number): string {
-  if (grams >= 1000) return `${(Math.round(grams / 100) / 10).toLocaleString("es-ES")} kg`;
-  return `${Math.round(grams)} g`;
-}
 
 export function dayTotals(items: PlanItem[]): NutritionTotals {
   return totalsFor(items);
@@ -210,4 +262,36 @@ export function balanceDayMacros(
     }),
   );
   return { meals: scaled, factors };
+}
+
+export interface ShoppingBlock {
+  /** Primer y último día (1-based) del plan que cubre. */
+  from: number;
+  to: number;
+  /** true si el plan es más corto que el periodo y se ha repetido hasta cubrirlo. */
+  repeated: boolean;
+  rows: ShoppingRow[];
+}
+
+/**
+ * Lista de la compra para un periodo:
+ * - si el plan es más corto o igual que el periodo, el plan se repite (cantidades escaladas);
+ * - si es más largo (p. ej. plan de 1 mes y compra semanal), una lista por bloque de días
+ *   con lo que realmente se come en esos días.
+ */
+export function shoppingBlocks(
+  items: Array<{ day: number; food: { id: string; name: string; category: string } & Measurable; grams: number }>,
+  planDays: number,
+  period: ShoppingPeriod,
+): ShoppingBlock[] {
+  const pDays = periodDays(period);
+  if (pDays >= planDays) {
+    return [{ from: 1, to: planDays, repeated: pDays > planDays, rows: scaleShoppingList(shoppingList(items), planDays, pDays) }];
+  }
+  const blocks: ShoppingBlock[] = [];
+  for (let start = 0; start < planDays; start += pDays) {
+    const end = Math.min(planDays, start + pDays);
+    blocks.push({ from: start + 1, to: end, repeated: false, rows: shoppingList(items.filter((i) => i.day >= start && i.day < end)) });
+  }
+  return blocks;
 }

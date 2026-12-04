@@ -24,7 +24,7 @@ const uuid = z.uuid();
 const generateSchema = z.object({
   patient_id: z.uuid("Selecciona un paciente"),
   mode: z.enum(["ia", "manual"]),
-  days: z.coerce.number().int().min(1).max(14),
+  days: z.coerce.number().int().min(1).max(31),
   meals: z.coerce.number().int().min(1).max(6),
   goal: z.enum(GOAL_OPTIONS.map((g) => g.value) as [GoalKey, ...GoalKey[]]),
   formula: z.enum(["mifflin_st_jeor", "harris_benedict", "katch_mcardle"]),
@@ -244,7 +244,7 @@ const contentSchema = z.object({
   meals: z
     .array(
       z.object({
-        day_index: z.number().int().min(0).max(13),
+        day_index: z.number().int().min(0).max(30),
         slot: z.enum(["desayuno", "media_manana", "comida", "merienda", "cena", "recena"]),
         meal_time: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal("")),
         title: z.string().max(160),
@@ -253,7 +253,7 @@ const contentSchema = z.object({
         items: z.array(z.object({ food_id: z.uuid(), grams: z.number().gt(0).max(3000), note: z.string().max(120) })).max(40),
       }),
     )
-    .max(14 * 6),
+    .max(31 * 6),
   recommendations: z.object({
     hidratacion: z.string().max(1000),
     habitos: z.array(z.string().max(300)).max(15),

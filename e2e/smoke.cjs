@@ -223,7 +223,7 @@ function check(cond, msg) {
   await page.click("button:has-text('Añadir alimento o receta') >> nth=0");
   await page.fill("input[aria-label='Buscar alimento']", "copos de avena");
   await page.click("[role=option]:has-text('Copos de avena')");
-  await page.fill("input[aria-label='Gramos de Copos de avena']", "60");
+  await page.fill("input[aria-label='Cantidad (g) de Copos de avena']", "60");
   await page.waitForSelector("text=Cambios sin guardar");
   await page.click("button:has-text('Guardar cambios')");
   await page.waitForSelector("text=todos los cambios guardados");

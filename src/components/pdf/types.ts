@@ -11,6 +11,8 @@ export interface Branding {
 export interface PdfFoodLine {
   name: string;
   grams: number;
+  /** Cantidad legible en su unidad ("80 g", "230 ml"). */
+  qty: string;
   kcal: number;
   protein: number;
   carbs: number;
@@ -42,7 +44,13 @@ export interface PlanPdfData {
     suplementacion: Array<{ nombre: string; motivo: string }>;
     observaciones: string;
   };
-  shopping: Array<{ category: string; items: Array<{ name: string; qty: string }> }>;
+  /** Lista de la compra por periodo (semana / mes). */
+  shopping: Record<"semana" | "quincena" | "mes", Array<{ label: string; repeated: boolean; groups: PdfShoppingGroup[] }>>;
+}
+
+export interface PdfShoppingGroup {
+  category: string;
+  items: Array<{ name: string; qty: string }>;
 }
 
 export interface EvolutionPdfData {

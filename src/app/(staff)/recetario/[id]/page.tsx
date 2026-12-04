@@ -11,6 +11,7 @@ import { ALLERGEN_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { MEAL_TYPE_OPTIONS } from "@/lib/recipes/constants";
 import { getRecipe, signedPhotoUrls } from "@/lib/recipes/queries";
 import { formatNumber } from "@/lib/utils";
+import { formatQty } from "@/lib/nutrition/units";
 
 export const metadata: Metadata = { title: "Receta" };
 
@@ -113,7 +114,7 @@ export default async function RecipePage({
                           {i.food.name}
                           {i.note && <span className="text-ink-muted"> · {i.note}</span>}
                         </td>
-                        <td className="px-3 py-2 text-right">{formatNumber(i.grams)} g</td>
+                        <td className="px-3 py-2 text-right">{formatQty(Number(i.grams), i.food)}</td>
                         <td className="px-3 py-2 text-right">{Math.round(Number(i.food.kcal) * f)}</td>
                         <td className="px-3 py-2 text-right">{formatNumber(Number(i.food.protein_g) * f)}</td>
                         <td className="px-3 py-2 text-right">{formatNumber(Number(i.food.carbs_g) * f)}</td>
