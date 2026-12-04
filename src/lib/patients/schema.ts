@@ -68,6 +68,10 @@ export const patientSchema = z
     birth_date: z.iso.date("Fecha no válida"),
     sex: z.enum(["female", "male"], { error: "Selecciona el sexo biológico" }),
     occupation: optionalText(120),
+    follow_up_frequency: z
+      .enum(["", "semanal", "quincenal", "mensual"])
+      .optional()
+      .transform((v) => (v ? v : null)),
     activity_level: z.enum(["sedentary", "light", "moderate", "active", "very_active"]),
 
     is_athlete: bool,

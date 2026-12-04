@@ -197,7 +197,7 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
     .insert({
       patient_id: patient.id,
       clinic_id: "00000000-0000-0000-0000-000000000000",
-      title: `Plan ${p.days === 7 ? "semanal" : `de ${p.days} días`} · ${patient.first_name}`,
+      title: `Plan ${p.days === 7 ? "semanal" : p.days === 15 ? "quincenal" : p.days === 30 ? "mensual" : p.days === 1 ? "de 1 día" : `de ${p.days} días`} · ${patient.first_name}`,
       start_date: p.start_date || null,
       days: params.days,
       meals_per_day: params.meals,

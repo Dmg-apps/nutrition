@@ -9,6 +9,7 @@ import { Field, FormSection, Input, Select } from "@/components/ui/form";
 import { Alert } from "@/components/ui/misc";
 import { useFormAction } from "@/hooks/use-form-action";
 import { GOAL_OPTIONS } from "@/lib/patients/constants";
+import { FOLLOW_UP_OPTIONS, PLAN_DURATIONS } from "@/lib/diet/plan";
 import { cn } from "@/lib/utils";
 
 export interface PatientOption {
@@ -17,6 +18,7 @@ export interface PatientOption {
   firstGoal: string;
   hasMeasurement: boolean;
   fasting: string | null;
+  followUp: string | null;
 }
 
 export function NewPlanForm({ patients, initialPatient, aiReady }: { patients: PatientOption[]; initialPatient: string; aiReady: boolean }) {
@@ -25,6 +27,9 @@ export function NewPlanForm({ patients, initialPatient, aiReady }: { patients: P
   const [patientId, setPatientId] = useState(initialPatient);
   const [mode, setMode] = useState<"ia" | "manual">(aiReady ? "ia" : "manual");
   const patient = patients.find((p) => p.id === patientId);
+  const durationFor = (p?: PatientOption) => String(FOLLOW_UP_OPTIONS.find((f) => f.value === p?.followUp)?.planDays ?? 7);
+  const [days, setDays] = useState(() => durationFor(patients.find((p) => p.id === initialPatient)));
+  const followUp = FOLLOW_UP_OPTIONS.find((f) => f.value === patient?.followUp);
 
   return (
     <form onSubmit={onSubmit} className="grid" noValidate>
@@ -33,7 +38,10 @@ export function NewPlanForm({ patients, initialPatient, aiReady }: { patients: P
 
       <FormSection title="Paciente">
         <Field label="Paciente *" htmlFor="np_patient" error={e.patient_id}>
-          <Select id="np_patient" name="patient_id" value={patientId} onChange={(ev) => setPatientId(ev.target.value)}>
+          <Select id="np_patient" name="patient_id" value={patientId} onChange={(ev) => {
+              setPatientId(ev.target.value);
+              setDays(durationFor(patients.find((p) => p.id === ev.target.value)));
+            }}>
             <option value="" disabled>
               Selecciona un paciente…
             </option>
@@ -89,11 +97,16 @@ export function NewPlanForm({ patients, initialPatient, aiReady }: { patients: P
 
       <FormSection title="Estructura">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Duración" htmlFor="np_days" error={e.days}>
-            <Select id="np_days" name="days" defaultValue="7">
-              {[1, 3, 5, 7, 14].map((d) => (
-                <option key={d} value={d}>
-                  {d === 1 ? "1 día" : `${d} días`}
+          <Field
+            label="Duración"
+            htmlFor="np_days"
+            error={e.days}
+            hint={followUp ? `Revisiones: ${followUp.label.toLowerCase()}.` : days === "15" || days === "30" ? "Con IA, los planes largos tardan algo más (se crean por semanas)." : undefined}
+          >
+            <Select id="np_days" name="days" value={days} onChange={(ev) => setDays(ev.target.value)}>
+              {PLAN_DURATIONS.map((d) => (
+                <option key={d.days} value={d.days}>
+                  {d.label}
                 </option>
               ))}
             </Select>

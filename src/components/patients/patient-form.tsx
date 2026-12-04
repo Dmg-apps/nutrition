@@ -1,5 +1,6 @@
 "use client";
 
+import { FOLLOW_UP_OPTIONS } from "@/lib/diet/plan";
 import { useFormAction } from "@/hooks/use-form-action";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -127,6 +128,16 @@ export function PatientForm({ action, patient, cancelHref, submitLabel }: Patien
           </Field>
           <Field label="Ocupación" htmlFor="occupation" error={e.occupation}>
             <Input id="occupation" name="occupation" defaultValue={patient?.occupation ?? ""} />
+          </Field>
+          <Field label="Revisiones" htmlFor="follow_up_frequency" hint="Cada cuánto le ves. Propone la duración de sus planes.">
+            <Select id="follow_up_frequency" name="follow_up_frequency" defaultValue={patient?.follow_up_frequency ?? ""}>
+              <option value="">Sin definir</option>
+              {FOLLOW_UP_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label="Nivel de actividad física *" htmlFor="activity_level" error={e.activity_level}>
             <Select id="activity_level" name="activity_level" defaultValue={patient?.activity_level ?? "sedentary"}>

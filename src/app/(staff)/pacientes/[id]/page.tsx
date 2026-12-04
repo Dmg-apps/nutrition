@@ -14,6 +14,7 @@ import { buildEvolutionData, getBranding } from "@/lib/pdf/data";
 import { PortalSettings } from "@/components/patients/portal-settings";
 import { PreferencesReview } from "@/components/patients/preferences-review";
 import { FixedMealsEditor } from "@/components/patients/fixed-meals-editor";
+import { FOLLOW_UP_OPTIONS } from "@/lib/diet/plan";
 import { parseFixedMealRequests, parseFixedMeals } from "@/lib/diet/fixed-meals";
 import { RequirementsCalculator, type CalculatorPatient } from "@/components/patients/requirements-calculator";
 import { RowDelete } from "@/components/patients/row-delete";
@@ -266,6 +267,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 <Property label="Nacimiento">{formatDate(patient.birth_date)}</Property>
                 <Property label="Ocupación">{patient.occupation}</Property>
                 <Property label="Actividad">{labelOf(ACTIVITY_OPTIONS, patient.activity_level)}</Property>
+                <Property label="Revisiones">{FOLLOW_UP_OPTIONS.find((f) => f.value === patient.follow_up_frequency)?.label ?? null}</Property>
                 {patient.is_athlete && (
                   <Property label="Deporte">
                     {patient.sport ?? "—"} · {formatNumber(patient.training_hours_per_week, "h/sem")}

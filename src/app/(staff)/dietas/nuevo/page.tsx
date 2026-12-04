@@ -12,7 +12,7 @@ export default async function NewPlanPage({ searchParams }: { searchParams: Prom
   const [{ data: patients }, { data: measured }] = await Promise.all([
     supabase
       .from("patients")
-      .select("id, first_name, last_name, goals, fasting_enabled, eating_window_start, eating_window_end")
+      .select("id, first_name, last_name, goals, fasting_enabled, eating_window_start, eating_window_end, follow_up_frequency")
       .is("archived_at", null)
       .order("last_name"),
     supabase.from("measurements").select("patient_id").not("weight_kg", "is", null).not("height_cm", "is", null),
@@ -23,6 +23,7 @@ export default async function NewPlanPage({ searchParams }: { searchParams: Prom
     name: `${p.last_name}, ${p.first_name}`,
     firstGoal: p.goals[0] ?? "mantenimiento",
     hasMeasurement: measuredSet.has(p.id),
+    followUp: p.follow_up_frequency,
     fasting: p.fasting_enabled && p.eating_window_start && p.eating_window_end ? `${p.eating_window_start.slice(0, 5)}–${p.eating_window_end.slice(0, 5)}` : null,
   }));
 
