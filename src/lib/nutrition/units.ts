@@ -42,7 +42,7 @@ export function formatQty(grams: number, f: Measurable): string {
 export function formatShoppingQty(grams: number, f: Measurable = {}): string {
   const liquid = isLiquid(f);
   const q = toDisplayQty(grams, f);
-  if (q >= 1000) return `${(Math.round(q / 100) / 10).toLocaleString("es-ES")} ${liquid ? "L" : "kg"}`;
+  if (q >= 1000) return `${(Math.round(q / 100) / 10).toLocaleString("es-ES")} ${liquid ? "l" : "kg"}`;
   return `${Math.round(q).toLocaleString("es-ES")} ${liquid ? "ml" : "g"}`;
 }
 

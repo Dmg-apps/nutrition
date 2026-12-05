@@ -21,7 +21,7 @@ describe("unidades", () => {
   });
 
   it("lista de la compra en L para líquidos y kg para sólidos", () => {
-    expect(formatShoppingQty(1545, leche)).toBe("1,5 L");
+    expect(formatShoppingQty(1545, leche)).toBe("1,5 l");
     expect(formatShoppingQty(1250, avena)).toBe("1,3 kg");
     expect(formatShoppingQty(500, leche)).toBe("485 ml");
   });

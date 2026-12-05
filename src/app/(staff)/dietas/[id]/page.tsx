@@ -117,7 +117,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         <p className="mb-4 text-xs text-ink-muted">
           Objetivo diario calculado ({req.formulaUsed === "harris_benedict" ? "Harris-Benedict" : req.formulaUsed === "katch_mcardle" ? "Katch-McArdle" : "Mifflin-St Jeor"}):{" "}
           <span className="tabular font-medium text-ink">
-            {targets.targetKcal} kcal · P {targets.proteinG} g · H {targets.carbsG} g · G {targets.fatG} g · fibra {targets.fiberG} g · agua {req.waterL} L
+            {targets.targetKcal} kcal · P {targets.proteinG} g · H {targets.carbsG} g · G {targets.fatG} g · fibra {targets.fiberG} g · agua {req.waterL} l
           </span>
         </p>
       )}

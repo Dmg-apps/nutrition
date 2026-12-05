@@ -31,7 +31,7 @@ export function PlanDocument({ data, sections, period = "semana" }: { data: Plan
                 ["Hidratos", `${nf(data.targets.carbs, 0)} g`],
                 ["Grasas", `${nf(data.targets.fat, 0)} g`],
                 ["Fibra", `${nf(data.targets.fiber, 0)} g`],
-                ["Agua", `${nf(data.targets.water)} L`],
+                ["Agua", `${nf(data.targets.water)} l`],
               ] as const
             ).map(([l, v]) => (
               <View key={l}>

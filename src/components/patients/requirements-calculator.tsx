@@ -157,7 +157,7 @@ export function RequirementsCalculator({ patient }: { patient: CalculatorPatient
                       .filter(Boolean)
                       .join(" · ")}
                   />
-                  <Stat label="Agua total" value={`${formatNumber(result.data.waterL)} L`} hint="Bebidas + alimentos" />
+                  <Stat label="Agua total" value={`${formatNumber(result.data.waterL)} l`} hint="Bebidas + alimentos" />
                 </div>
                 <div className="grid grid-cols-2 gap-4 border-t border-sand-200 pt-6 sm:grid-cols-4">
                   <Stat label="Proteínas" value={`${result.data.proteinG} g`} hint={`${result.data.proteinGPerKg} g/kg (peso ${result.data.referenceWeightKind})`} />
