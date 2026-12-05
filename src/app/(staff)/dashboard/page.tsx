@@ -12,6 +12,7 @@ import { formatDate, initials, capitalizeFirst } from "@/lib/utils";
 import { STATUS_OPTIONS } from "@/lib/agenda/constants";
 import { addDays, DEFAULT_TZ, formatLongDate, todayIn, zonedParts, zonedToUtc } from "@/lib/agenda/time";
 import { labelOf } from "@/lib/patients/constants";
+import { approvedPlansWithIssues, describeSafetyIssues } from "@/lib/diet/patient-constraints";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -127,6 +128,20 @@ export default async function DashboardPage() {
           : `Ha confirmado la cita del ${when} a las ${time}`,
       when: a.patient_responded_at ?? a.starts_at,
       tone: a.patient_response === "no_puede" ? "danger" : "info",
+    });
+  }
+  // Seguridad: planes aprobados que ya no son aptos (p. ej. alergia añadida después). No se pueden
+  // «marcar como revisados»: desaparecen solo cuando el plan deja de contener esos alimentos.
+  for (const u of await approvedPlansWithIssues(supabase)) {
+    attention.push({
+      key: `s-${u.planId}`,
+      kind: "plan_safety",
+      id: u.planId,
+      href: `/dietas/${u.planId}`,
+      who: u.who,
+      what: `Su plan aprobado contiene alimentos no aptos: ${describeSafetyIssues(u.issues)}`,
+      when: u.approvedAt,
+      tone: "danger",
     });
   }
   const rank = { danger: 0, warning: 1, info: 2 } as const;

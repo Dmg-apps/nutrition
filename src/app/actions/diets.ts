@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AiNotConfiguredError, AiUnavailableError } from "@/lib/ai/gemini";
 import { requireNutritionist } from "@/lib/auth";
 import { buildConstraints, type PlanFood } from "@/lib/diet/plan";
+import { describeSafetyIssues, planSafetyIssues } from "@/lib/diet/patient-constraints";
 import { emptyPlan, generateWithAi, type GeneratedMeal, type GenerationParams, type RecipeForPlan } from "@/lib/diet/generate";
 import { ageInYears } from "@/lib/nutrition/anthropometry";
 import { calculateRequirements, UnsupportedPatientError } from "@/lib/nutrition/requirements";
@@ -56,7 +57,7 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
   const [{ data: patient }, { data: lastMeasures }, { data: prefs }] = await Promise.all([
     supabase.from("patients").select("*").eq("id", p.patient_id).maybeSingle(),
     supabase.from("measurements").select("weight_kg, height_cm, body_fat_pct, measured_at").eq("patient_id", p.patient_id).order("measured_at", { ascending: false }).limit(20),
-    supabase.from("patient_preferences").select("allergies, intolerances, dislikes, likes").eq("patient_id", p.patient_id).maybeSingle(),
+    supabase.from("patient_preferences").select("allergies, intolerances, dislikes, likes, allergies_other").eq("patient_id", p.patient_id).maybeSingle(),
   ]);
   if (!patient) return { ok: false, message: "Paciente no encontrado." };
 
@@ -107,7 +108,8 @@ export async function generatePlan(_prev: ActionState, formData: FormData): Prom
     allergies: patient.allergies,
     intolerances: patient.intolerances,
     aversions: patient.aversions,
-    declared: prefs ? { allergies: prefs.allergies, intolerances: prefs.intolerances, dislikes: prefs.dislikes } : null,
+    allergiesOther: patient.allergies_other,
+    declared: prefs ? { allergies: prefs.allergies, intolerances: prefs.intolerances, dislikes: prefs.dislikes, allergiesOther: prefs.allergies_other } : null,
   });
 
   // Comidas fijas de la ficha, con la composición actual de cada alimento.
@@ -289,6 +291,11 @@ export async function approvePlan(planId: string): Promise<ActionState> {
   if (!plan) return { ok: false, message: "Plan no encontrado." };
   const { count } = await supabase.from("diet_plan_items").select("id", { count: "exact", head: true }).eq("plan_id", planId);
   if (!count) return { ok: false, message: "El plan está vacío: añade alimentos antes de aprobarlo." };
+  // Seguridad: nunca se aprueba un plan con alimentos que hoy no son aptos para el paciente.
+  const issues = await planSafetyIssues(supabase, planId, plan.patient_id);
+  if (issues.length) {
+    return { ok: false, message: `No se puede aprobar: el plan contiene alimentos no aptos para el paciente: ${describeSafetyIssues(issues)}. Cámbialos antes de aprobar.` };
+  }
   // Archiva otros planes aprobados del paciente: solo uno vigente.
   await supabase.from("diet_plans").update({ status: "archivado" }).eq("patient_id", plan.patient_id).eq("status", "aprobado").neq("id", planId);
   const { error } = await supabase.from("diet_plans").update({ status: "aprobado" }).eq("id", planId);

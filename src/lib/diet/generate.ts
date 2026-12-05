@@ -6,6 +6,8 @@ import type { RequirementsResult } from "@/lib/nutrition/types";
 import { mealPlanSkeleton, type MealSlot } from "@/lib/nutrition/schedule";
 import {
   allowedFoods,
+  titleFromItems,
+  titleMissingFoods,
   balanceDayMacros,
   capPortions,
   deviationPct,
@@ -197,6 +199,7 @@ export async function generateWithAi(input: {
     params.source === "recetario" ? "- Usa SOLO recetas (campo recipe) en comidas principales; si un hueco no tiene receta apta, compón con alimentos." : "",
     params.source === "mixto" ? "- Combina recetas del recetario (preferentes cuando encajen) con platos compuestos de alimentos." : "",
     "- Si usas una receta, deja items vacío o añade solo acompañamientos.",
+    "- El título del plato SOLO puede nombrar alimentos que estén en items (o en la receta usada). Todo ingrediente del plato va en items con su cantidad: si el título dice «con tofu», el tofu tiene que estar en items. Si un alimento no está en la lista de permitidos, no lo nombres.",
     "- La suplementación solo si está justificada por el perfil (p. ej. B12 en dieta vegana, ácido fólico en embarazo) e indica siempre que debe valorarla el profesional. No diagnostiques.",
     "- Escribe en español de España, tono profesional y cercano.",
   ]
@@ -352,6 +355,18 @@ export async function generateWithAi(input: {
     if (Math.abs(kcalDev) > 7) warnings.push(`Día ${d + 1}: energía ${Math.round(t.kcal)} kcal (${kcalDev > 0 ? "+" : ""}${kcalDev} % sobre el objetivo).`);
     if (protDev < -10) warnings.push(`Día ${d + 1}: proteína ${Math.round(t.protein_g)} g (${protDev} % respecto al objetivo).`);
   }
+  // Coherencia: el título nunca nombra un alimento que no está en la comida
+  // (la IA lo olvidó o se quitó por seguridad). Se rehace con los ingredientes reales.
+  let retitled = 0;
+  for (const m of meals) {
+    if (m.fixed || !m.items.length) continue;
+    const missing = titleMissingFoods(m.title, m.items, input.foods);
+    if (missing.length) {
+      m.title = titleFromItems(m.items, m.title).slice(0, 160);
+      retitled++;
+    }
+  }
+  if (retitled) warnings.push(`Se cambió el nombre de ${retitled} ${retitled === 1 ? "plato" : "platos"} porque nombraban alimentos que no estaban en la lista de ingredientes.`);
   if (unknownCodes) warnings.push(`Se descartaron ${unknownCodes} elementos con códigos no válidos devueltos por la IA.`);
 
   const rec = data.recommendations ?? ({} as Recommendations);

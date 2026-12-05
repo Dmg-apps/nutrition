@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/utils";
 
 export interface AttentionItem {
   key: string;
-  kind: "measurement" | "consent" | "preferences" | "appointment";
+  kind: "measurement" | "consent" | "preferences" | "appointment" | "plan_safety";
   id: string;
   href: string;
   who: string;
@@ -26,7 +26,8 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
   const [pending, start] = useTransition();
   const visible = items.filter((i) => !hidden.has(i.key));
   if (visible.length === 0) return null;
-  const checkable = visible.filter((i) => i.kind !== "preferences");
+  const reviewOnly = (i: AttentionItem) => i.kind === "preferences" || i.kind === "plan_safety";
+  const checkable = visible.filter((i) => !reviewOnly(i));
 
   function review(list: AttentionItem[]) {
     const keys = list.map((i) => i.key);
@@ -66,7 +67,7 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
               </span>
             </Link>
             <span className="tabular hidden text-xs text-ink-muted sm:inline">{formatDate(a.when)}</span>
-            {a.kind === "preferences" ? (
+            {reviewOnly(a) ? (
               <Button size="sm" variant="outline" asChild>
                 <Link href={a.href}>Revisar</Link>
               </Button>

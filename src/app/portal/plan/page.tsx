@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/misc";
 import { requirePatient } from "@/lib/auth";
-import { defaultPeriod, formatShoppingQty, isShoppingPeriod, periodLabel, SHOPPING_PERIODS, shoppingBlocks } from "@/lib/diet/plan";
+import { defaultPeriod, formatShoppingQty, isShoppingPeriod, periodLabel, SHOPPING_PERIODS, shoppingBlocks, unsafeFoodsIn, type PlanFood } from "@/lib/diet/plan";
+import { loadPatientConstraints } from "@/lib/diet/patient-constraints";
+import { Alert } from "@/components/ui/misc";
 import { formatQty, type Measurable } from "@/lib/nutrition/units";
 import { MEAL_LABEL, type MealSlot } from "@/lib/nutrition/schedule";
 import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
@@ -30,7 +32,7 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
   // RLS: solo planes aprobados del propio paciente.
   const { data: plan } = await supabase
     .from("diet_plans")
-    .select("id, title, days, start_date, approved_at, created_at, requirements, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category, kcal, protein_g, carbs_g, fat_g, unit, density_g_ml)))")
+    .select("id, title, days, start_date, approved_at, created_at, requirements, recommendations, diet_plan_meals(id, day_index, slot, meal_time, title, position, diet_plan_items(id, grams, note, position, food:foods(id, name, category, kcal, protein_g, carbs_g, fat_g, unit, density_g_ml, allergens, origin)))")
     .eq("status", "aprobado")
     .order("approved_at", { ascending: false })
     .limit(1)
@@ -43,6 +45,19 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
       </div>
     );
   }
+
+  // Seguridad: se contrasta el plan con la ficha ACTUAL (una alergia añadida después de aprobarlo).
+  const { data: me } = await supabase.from("patients").select("id").maybeSingle();
+  const constraints = me ? await loadPatientConstraints(supabase, me.id) : null;
+  type SafetyFood = Pick<PlanFood, "name" | "allergens" | "origin">;
+  const unsafe = constraints
+    ? new Map(
+        unsafeFoodsIn(
+          plan.diet_plan_meals.flatMap((m) => m.diet_plan_items.map((i) => i.food as unknown as SafetyFood)).filter(Boolean),
+          constraints,
+        ).map((u) => [u.food.name, u.reason]),
+      )
+    : new Map<string, string>();
 
   const pdfData = buildPlanPdfData(plan as never, user.fullName, await getBranding(supabase));
   const meals = [...plan.diet_plan_meals].sort((a, b) => a.day_index - b.day_index || a.position - b.position);
@@ -74,6 +89,13 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
         </div>
         <PlanPdfButton data={pdfData} />
       </div>
+      {unsafe.size > 0 && (
+        <Alert tone="danger" title="No tomes estos alimentos">
+          Tu plan incluye alimentos que no son aptos según lo que consta ahora en tu ficha: <strong>{[...unsafe.keys()].join(", ")}</strong>. Están marcados en rojo en el
+          menú. Tu nutricionista lo verá al revisar tu plan; mientras tanto, no los consumas y, si tienes dudas, contacta con tu consulta.
+        </Alert>
+      )}
+
       <nav className="flex gap-4 overflow-x-auto border-b border-sand-200">
         <a href="/portal/plan" className={tab(view === "menu")}>
           Menú
@@ -113,9 +135,12 @@ export default async function PortalPlanPage({ searchParams }: { searchParams: P
                   {[...m.diet_plan_items]
                     .sort((a, b) => a.position - b.position)
                     .map((i) => (
-                      <li key={i.id} className="flex justify-between gap-3 px-4 py-2">
+                      <li key={i.id} className={cn("flex justify-between gap-3 px-4 py-2", unsafe.has((i.food as unknown as { name: string }).name) && "bg-danger-50 text-danger-600")}>
                         <span>
                           {(i.food as unknown as { name: string }).name}
+                          {unsafe.has((i.food as unknown as { name: string }).name) && (
+                            <span className="font-medium"> · No apto ({unsafe.get((i.food as unknown as { name: string }).name)})</span>
+                          )}
                           {i.note && <span className="text-ink-muted"> · {i.note}</span>}
                         </span>
                         <span className="tabular text-ink-muted">{formatQty(Number(i.grams), i.food as unknown as Measurable)}</span>

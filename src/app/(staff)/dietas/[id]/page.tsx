@@ -16,6 +16,7 @@ import type { MealSlot } from "@/lib/nutrition/schedule";
 import { FOOD_COMPOSITION_COLUMNS } from "@/lib/recipes/constants";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
+import { planSafetyIssues } from "@/lib/diet/patient-constraints";
 
 export const metadata: Metadata = { title: "Plan nutricional" };
 
@@ -75,6 +76,8 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const p = (plan.params ?? {}) as { window?: { start: string; end: string }; fasting?: boolean };
   const patient = plan.patient as { id: string; first_name: string; last_name: string } | null;
   const fastingWindow = p.fasting && p.window ? `${p.window.start}–${p.window.end}` : null;
+  // Se comprueba siempre con la ficha ACTUAL: una alergia añadida después invalida el plan.
+  const safetyIssues = patient && plan.status !== "archivado" ? await planSafetyIssues(supabase, plan.id, patient.id) : [];
 
   return (
     <>
@@ -117,6 +120,23 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
             {targets.targetKcal} kcal · P {targets.proteinG} g · H {targets.carbsG} g · G {targets.fatG} g · fibra {targets.fiberG} g · agua {req.waterL} L
           </span>
         </p>
+      )}
+
+      {safetyIssues.length > 0 && (
+        <Alert tone="danger" title="Este plan contiene alimentos no aptos para el paciente" className="mb-4">
+          <ul className="list-disc pl-4">
+            {safetyIssues.map((i) => (
+              <li key={i.name}>
+                <strong>{i.name}</strong> · {i.reason} · en {i.meals} {i.meals === 1 ? "comida" : "comidas"}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            {plan.status === "aprobado"
+              ? "La ficha del paciente ha cambiado después de aprobar el plan. Crea una nueva versión, cambia estos alimentos y apruébala; el paciente ve un aviso en su portal mientras tanto."
+              : "Cámbialos antes de aprobar: el plan no se podrá aprobar mientras los contenga."}
+          </p>
+        </Alert>
       )}
 
       {plan.warnings.length > 0 && plan.status === "borrador" && (

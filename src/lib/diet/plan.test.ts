@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseOtherAllergies,
+  unsafeFoodsIn,
+  titleMissingFoods,
+  titleFromItems,
   allowedFoods,
   buildConstraints,
   exclusionReason,
@@ -127,5 +131,46 @@ describe("equilibrio de macronutrientes", () => {
     expect(Math.abs(t.c - 50) / 50).toBeLessThan(0.1);
     expect(Math.abs(t.g - 15) / 15).toBeLessThan(0.1);
     expect(out[0][3].grams).toBe(50); // la lechuga no se toca
+  });
+});
+
+describe("seguridad: alergias escritas a mano y coherencia del título", () => {
+  const f = (name: string, category = "verduras", allergens: string[] = []) => ({ id: name, name, category, allergens, origin: "vegetal" as const, kcal: 50, protein_g: 1, carbs_g: 10, fat_g: 0 });
+  it("lee «Otras alergias» como texto libre", () => {
+    expect(parseOtherAllergies("Kiwi, melocotón y frutos rojos")).toEqual(["kiwi", "melocoton", "frutos rojos"]);
+    expect(parseOtherAllergies("Alergia al kiwi. Ninguna más")).toEqual(["kiwi"]);
+    expect(parseOtherAllergies("")).toEqual([]);
+  });
+  it("excluye por nombre lo escrito en «Otras alergias», también lo que declara el paciente", () => {
+    const c = buildConstraints({ diet: "omnivora", allergies: ["soja"], intolerances: [], aversions: [], allergiesOther: "Kiwi" });
+    expect(exclusionReason(f("Kiwi", "frutas"), c)).toBe("alergia: kiwi");
+    expect(exclusionReason(f("Tofu firme", "proteina_vegetal", ["soja"]), c)).toBe("alérgeno: soja");
+    expect(exclusionReason(f("Manzana", "frutas"), c)).toBeNull();
+    const d = buildConstraints({ diet: "omnivora", allergies: [], intolerances: [], aversions: [], declared: { allergies: [], intolerances: [], dislikes: [], allergiesOther: "melocotón" } });
+    expect(exclusionReason(f("Melocotón", "frutas"), d)).toBe("alergia: melocoton");
+  });
+  it("detecta alimentos no aptos en un plan ya hecho (sin contar los simples gustos)", () => {
+    const c = buildConstraints({ diet: "omnivora", allergies: ["soja"], intolerances: [], aversions: ["brocoli"], allergiesOther: "kiwi" });
+    const r = unsafeFoodsIn([f("Kiwi", "frutas"), f("Kiwi", "frutas"), f("Tofu firme", "proteina_vegetal", ["soja"]), f("Brócoli"), f("Manzana", "frutas")], c);
+    expect(r.map((x) => x.food.name)).toEqual(["Kiwi", "Tofu firme"]);
+  });
+  it("encuentra en el título alimentos que no están en la comida", () => {
+    const catalog = [f("Tofu firme"), f("Quinoa (cruda)"), f("Calabacín"), f("Yogur natural", "lacteos"), f("Plátano", "frutas"), f("Lentejas (crudas)", "legumbres"), f("Arroz blanco (crudo)", "cereales"), f("Huevo", "huevos")];
+    const items = [f("Quinoa (cruda)"), f("Calabacín")].map((food) => ({ food }));
+    expect(titleMissingFoods("Quinoa salteada con verduras y tofu", items, catalog)).toEqual(["tofu"]);
+    expect(titleMissingFoods("Yogur vegetal con frutos secos y plátano", [{ food: f("Plátano", "frutas") }], catalog)).toEqual(["yogur"]);
+    expect(titleMissingFoods("Lentejas estofadas con verduras y arroz", [f("Lentejas (crudas)"), f("Arroz blanco (crudo)")].map((food) => ({ food })), catalog)).toEqual([]);
+    expect(titleMissingFoods("Tortilla de huevos", [{ food: f("Huevo", "huevos") }], catalog)).toEqual([]);
+  });
+  it("rehace el título con los ingredientes reales", () => {
+    const items = [
+      { food: { ...f("Quinoa (cruda)", "cereales"), kcal: 368 }, grams: 120 },
+      { food: { ...f("Calabacín"), kcal: 17 }, grams: 180 },
+      { food: { ...f("Pimiento rojo"), kcal: 31 }, grams: 120 },
+      { food: f("Aceite de oliva", "grasas"), grams: 15 },
+      { food: f("Fresas", "frutas"), grams: 180 },
+    ];
+    expect(titleFromItems(items, "Cena")).toBe("Quinoa con pimiento rojo y calabacín");
+    expect(titleFromItems([{ food: { ...f("Plátano", "frutas"), kcal: 89 }, grams: 110 }, { food: { ...f("Almendras", "frutos_secos"), kcal: 579 }, grams: 30 }], "Merienda")).toBe("Almendras con plátano");
   });
 });

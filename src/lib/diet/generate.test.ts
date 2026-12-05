@@ -66,3 +66,39 @@ describe("generador con comidas fijas", () => {
     expect(meals.filter((m) => m.slot === "cena").every((m) => m.items.length === 0)).toBe(true);
   });
 });
+
+describe("generador: seguridad y títulos", () => {
+  it("excluye alergias escritas a mano y no deja títulos con alimentos ausentes", async () => {
+    const quinoa = food({ name: "Quinoa (cruda)", kcal: 368, protein_g: 14, carbs_g: 64, fat_g: 6, category: "cereales" });
+    const calabacin = food({ name: "Calabacín", kcal: 17, protein_g: 1.2, carbs_g: 3, fat_g: 0.3, category: "verduras" });
+    const tofu = food({ name: "Tofu firme", kcal: 144, protein_g: 15, carbs_g: 3, fat_g: 8, allergens: ["soja"], category: "proteina_vegetal" });
+    const kiwi = food({ name: "Kiwi", kcal: 61, protein_g: 1, carbs_g: 15, fat_g: 0.5, category: "frutas" });
+    const c = buildConstraints({ diet: "vegetariana", allergies: ["soja"], intolerances: [], aversions: [], allergiesOther: "Kiwi" });
+    chatJson.mockResolvedValueOnce({
+      model: "test",
+      data: {
+        days: [1, 2].map((day) => ({
+          day,
+          meals: ["desayuno", "comida", "cena"].map((slot) => ({ slot, title: "Quinoa salteada con calabacín, tofu y kiwi", recipe: "", items: [{ food: "F1", grams: 100 }, { food: "F2", grams: 150 }, { food: "F9", grams: 80 }] })),
+        })),
+        recommendations: { hidratacion: "", habitos: [], organizacion: [], suplementacion: [], observaciones: "" },
+      },
+    });
+    const r = await generateWithAi({
+      profile: { age: 35, sex: "female", stage: "", goals: [], activity: "light", diet: "vegetariana", likes: [], medicalNotes: [], athlete: null, labFindings: [] },
+      requirements: req,
+      params,
+      foods: [quinoa, calabacin, tofu, kiwi],
+      recipes: [],
+      constraints: c,
+    });
+    const prompt = chatJson.mock.calls.at(-1)![0].user as string;
+    expect(prompt).not.toMatch(/Kiwi|Tofu/);
+    const names = r.meals.flatMap((m) => m.items.map((i) => i.food.name));
+    expect(names).not.toContain("Kiwi");
+    expect(names).not.toContain("Tofu firme");
+    for (const m of r.meals) expect(m.title).not.toMatch(/tofu|kiwi/i);
+    expect(r.meals[0].title).toBe("Quinoa con calabacín");
+    expect(r.warnings.join(" ")).toMatch(/Se cambió el nombre de 6 platos/);
+  });
+});

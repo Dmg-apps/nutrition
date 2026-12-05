@@ -16,6 +16,8 @@ export interface PatientConstraints {
   excludedAllergens: string[];
   diet: string;
   aversions: string[];
+  /** Alergias escritas a mano («Otras alergias»: kiwi, melocotón…), normalizadas. Se excluyen por nombre. */
+  otherAllergies?: string[];
 }
 
 /** Intolerancias que, por seguridad, excluyen alimentos con un alérgeno declarado. */
@@ -41,12 +43,35 @@ export function normalize(text: string): string {
     .trim();
 }
 
+/**
+ * Convierte el texto libre de «Otras alergias» en términos para excluir por nombre.
+ * «Kiwi, melocotón y frutos rojos» → ["kiwi", "melocoton", "frutos rojos"].
+ */
+export function parseOtherAllergies(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return [
+    ...new Set(
+      normalize(text)
+        .split(/[,;\n/.()]+|\s+y\s+|\s+e\s+|\s+o\s+/)
+        .map((t) => t.replace(/^(alergia|alergica|alergico|intolerancia)\s+(a\s+|al\s+|a la\s+|a los\s+|a las\s+)?/, "").replace(/^(el|la|los|las)\s+/, "").trim())
+        .filter((t) => t.length >= 3 && !/^(ninguna|ninguno|nada|no)(\s|$)/.test(t)),
+    ),
+  ];
+}
+
+/** ¿El nombre del alimento contiene el término como palabra (o principio de palabra: «kiwi» → «Kiwis»)? */
+function nameMatches(name: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}`).test(name);
+}
+
 export function buildConstraints(input: {
   diet: string;
   allergies: string[];
   intolerances: string[];
   aversions: string[];
-  declared?: { allergies: string[]; intolerances: string[]; dislikes: string[] } | null;
+  allergiesOther?: string | null;
+  declared?: { allergies: string[]; intolerances: string[]; dislikes: string[]; allergiesOther?: string | null } | null;
 }): PatientConstraints {
   const allergens = new Set([...input.allergies, ...(input.declared?.allergies ?? [])]);
   for (const i of [...input.intolerances, ...(input.declared?.intolerances ?? [])]) {
@@ -55,13 +80,17 @@ export function buildConstraints(input: {
   }
   if (input.diet === "sin_gluten") allergens.add("gluten");
   const aversions = [...new Set([...input.aversions, ...(input.declared?.dislikes ?? [])].map(normalize).filter((a) => a.length >= 3))];
-  return { excludedAllergens: [...allergens].sort(), diet: input.diet, aversions };
+  const otherAllergies = [...new Set([...parseOtherAllergies(input.allergiesOther), ...parseOtherAllergies(input.declared?.allergiesOther)])];
+  return { excludedAllergens: [...allergens].sort(), diet: input.diet, aversions, otherAllergies };
 }
 
 /** Motivo por el que un alimento queda excluido, o null si es apto. */
 export function exclusionReason(food: Pick<PlanFood, "name" | "allergens" | "origin">, c: PatientConstraints): string | null {
   const allergen = food.allergens.find((a) => c.excludedAllergens.includes(a));
   if (allergen) return `alérgeno: ${allergen}`;
+  const name0 = normalize(food.name);
+  const other = c.otherAllergies?.find((a) => nameMatches(name0, a));
+  if (other) return `alergia: ${other}`;
   const forbidden = DIET_FORBIDDEN_ORIGINS[c.diet];
   if (forbidden?.includes(food.origin)) return `dieta ${c.diet}`;
   const name = normalize(food.name);
@@ -72,6 +101,25 @@ export function exclusionReason(food: Pick<PlanFood, "name" | "allergens" | "ori
 
 export function allowedFoods<T extends Pick<PlanFood, "name" | "allergens" | "origin">>(foods: T[], c: PatientConstraints): T[] {
   return foods.filter((f) => exclusionReason(f, c) === null);
+}
+
+/** Alimentos de un plan ya creado que hoy no son aptos (p. ej. alergia añadida después de aprobarlo). */
+export function unsafeFoodsIn<T extends Pick<PlanFood, "name" | "allergens" | "origin">>(
+  foods: T[],
+  c: PatientConstraints,
+  only: "seguridad" | "todo" = "seguridad",
+): Array<{ food: T; reason: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ food: T; reason: string }> = [];
+  for (const f of foods) {
+    const reason = exclusionReason(f, c);
+    if (!reason || seen.has(f.name)) continue;
+    // Por defecto, solo lo que afecta a la salud (alergias, intolerancias, dieta); no los gustos.
+    if (only === "seguridad" && reason.startsWith("aversión")) continue;
+    seen.add(f.name);
+    out.push({ food: f, reason });
+  }
+  return out;
 }
 
 export interface PlanItem {
@@ -294,4 +342,65 @@ export function shoppingBlocks(
     blocks.push({ from: start + 1, to: end, repeated: false, rows: shoppingList(items.filter((i) => i.day >= start && i.day < end)) });
   }
   return blocks;
+}
+
+// ── Coherencia título ↔ ingredientes ────────────────────────────────────────
+// La IA a veces titula «Quinoa con tofu» y no incluye el tofu (o se quita por
+// seguridad). El título nunca debe nombrar un alimento que no está en la lista.
+
+/** Primeras palabras genéricas que no identifican un alimento por sí solas. */
+const GENERIC_FIRST_WORDS = new Set(["aceite", "bebida", "salsa", "harina", "crema", "pan", "zumo", "caldo", "copos", "pasta", "queso", "carne", "pescado", "leche", "yogur"]);
+
+/** Genéricos que, solos, nombran un alimento concreto («tostadas con queso» exige queso). */
+const GENERIC_ROOTS_OK = new Set(["pan", "zumo", "queso", "leche", "yogur"]);
+
+function foodKeywords(name: string): string[] {
+  const words = normalize(name.replace(/\(.*?\)/g, " ")).split(/[^a-z0-9ñ]+/).filter(Boolean);
+  if (!words.length) return [];
+  // «Tofu firme» → tofu · «Yogur natural» → yogur natural + yogur · «Bebida de soja» → bebida de soja
+  if (GENERIC_FIRST_WORDS.has(words[0])) {
+    const full = words.slice(0, words[1] === "de" ? 3 : 2).join(" ");
+    return [...(full.includes(" ") ? [full] : []), ...(GENERIC_ROOTS_OK.has(words[0]) ? [words[0]] : [])];
+  }
+  return words[0].length >= 4 ? [words[0]] : [];
+}
+
+function mentions(text: string, keyword: string): boolean {
+  // Admite plural sencillo: «huevo» encuentra «huevos», «nuez» no se intenta.
+  return new RegExp(`(^|[^a-z0-9ñ])${keyword.replace(/\s+/g, "\\s+")}(e?s)?($|[^a-z0-9ñ])`).test(text);
+}
+
+/**
+ * Alimentos del catálogo que el título nombra pero que no están en la comida.
+ * Solo se comparan palabras que identifican un alimento («tofu», «kiwi», «yogur vegetal»).
+ */
+export function titleMissingFoods(title: string, items: Array<{ food: { name: string } }>, catalog: Array<{ name: string }>): string[] {
+  const t = normalize(title);
+  const present = items.map((i) => normalize(i.food.name));
+  const missing = new Set<string>();
+  for (const f of catalog) {
+    for (const k of foodKeywords(f.name)) {
+      if (!mentions(t, k)) continue;
+      if (!present.some((p) => mentions(p, k))) missing.add(k);
+    }
+  }
+  return [...missing];
+}
+
+function shortName(name: string): string {
+  return name.replace(/\s*\(.*?\)\s*/g, " ").trim();
+}
+
+/** Título honesto a partir de los ingredientes reales: «Quinoa con calabacín y pimiento rojo». */
+export function titleFromItems(items: Array<{ food: { name: string; category: string; kcal?: number | string }; grams: number }>, fallback: string): string {
+  // Orden por energía aportada: la base del plato (quinoa, arroz, legumbre) va primero.
+  const weight = (i: (typeof items)[number]) => (i.food.kcal != null ? (Number(i.food.kcal) * i.grams) / 100 : i.grams);
+  const main = items.filter((i) => !["grasas", "condimentos", "bebidas"].includes(i.food.category)).sort((a, b) => weight(b) - weight(a));
+  const nonFruit = main.filter((i) => i.food.category !== "frutas");
+  const picked = (nonFruit.length >= 2 ? nonFruit : [...nonFruit, ...main.filter((i) => i.food.category === "frutas")]).slice(0, 3);
+  if (!picked.length) return fallback;
+  const names = picked.map((i, idx) => (idx === 0 ? shortName(i.food.name) : shortName(i.food.name).toLowerCase()));
+  if (names.length === 1) return names[0];
+  const rest = names.slice(1);
+  return `${names[0]} con ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} y ${rest[rest.length - 1]}` : rest[0]}`;
 }
