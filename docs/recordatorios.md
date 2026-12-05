@@ -6,6 +6,8 @@
 - **Correo**: Gmail SMTP. Requiere el secreto `SMTP_PASS` (contraseña de aplicación) en *Edge Functions → Secrets*.
 - **WhatsApp (preparado)**: se activa añadiendo `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` y una plantilla aprobada (`WHATSAPP_TEMPLATE`, por defecto `recordatorio_cita`) de WhatsApp Business Cloud API. Se usa cuando el paciente no tiene correo.
 - **Prueba sin enviar**: invocar con `?dry_run=1`.
+- **Prueba de correo**: `?smtp_test=1` envía un mensaje solo a la cuenta remitente (SMTP_USER), nunca a pacientes.
+- **Enlace del correo**: lleva al portal (`APP_URL`/portal), donde el paciente inicia sesión y confirma o avisa de que no puede asistir.
 
 ## Avisos conocidos del asesor de seguridad de Supabase
 

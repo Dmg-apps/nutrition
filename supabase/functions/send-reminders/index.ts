@@ -9,9 +9,10 @@
 //   SMTP_PASS       · obligatorio para correo (contraseña de aplicación de Gmail)
 //   SMTP_USER       · por defecto contact.nutrilife.app@gmail.com
 //   SMTP_HOST/PORT  · por defecto smtp.gmail.com / 465
+//   APP_URL         · por defecto https://app.nutrilife.workers.dev (enlace al portal en el correo)
 //   WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (+ WHATSAPP_TEMPLATE) · opcional (WhatsApp Business Cloud API)
 import postgres from "npm:postgres@3.4.5";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 interface Due {
   appointment_id: string;
@@ -51,6 +52,11 @@ function modeText(d: Due) {
   return d.location ? `Presencial · ${d.location}` : "Presencial";
 }
 
+// Enlace al portal (requiere iniciar sesión): el correo no lleva enlaces que confirmen sin autenticación.
+function portalUrl() {
+  return `${env("APP_URL", "https://app.nutrilife.workers.dev").replace(/\/$/, "")}/portal`;
+}
+
 function emailHtml(d: Due) {
   const who = escapeHtml(d.professional_name || d.clinic_name);
   return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#141417">
@@ -61,9 +67,22 @@ function emailHtml(d: Due) {
     <strong style="text-transform:capitalize">${escapeHtml(whenText(d))}</strong><br>
     ${escapeHtml(modeText(d))} · ${d.duration_min} min
   </p>
-  <p>Si no puedes asistir, avísanos${d.clinic_phone ? ` en el ${escapeHtml(d.clinic_phone)}` : ""}.</p>
+  <p>Confirma tu asistencia o avísanos si no puedes venir desde tu portal:</p>
+  <p><a href="${portalUrl()}" style="display:inline-block;padding:10px 16px;background:#141417;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold">Confirmar o avisar desde mi portal</a></p>
+  ${d.clinic_phone ? `<p>También puedes llamarnos al ${escapeHtml(d.clinic_phone)}.</p>` : ""}
   <p style="color:#6e6e78;font-size:12px">${escapeHtml(d.clinic_name)} · Recibes este aviso porque aceptaste las comunicaciones relacionadas con tu seguimiento.</p>
 </div>`;
+}
+
+function mailer() {
+  const port = Number(env("SMTP_PORT", "465"));
+  return nodemailer.createTransport({
+    host: env("SMTP_HOST", "smtp.gmail.com"),
+    port,
+    secure: port === 465,
+    auth: { user: env("SMTP_USER", "contact.nutrilife.app@gmail.com"), pass: env("SMTP_PASS") },
+    connectionTimeout: 15000,
+  });
 }
 
 async function sendWhatsApp(d: Due): Promise<boolean> {
@@ -98,26 +117,24 @@ Deno.serve(async (req) => {
   if (new URL(req.url).searchParams.get("smtp_test") === "1") {
     const user = env("SMTP_USER", "contact.nutrilife.app@gmail.com");
     if (!env("SMTP_PASS")) return Response.json({ ok: false, error: "Falta el secreto SMTP_PASS" });
-    const client = new SMTPClient({
-      connection: { hostname: env("SMTP_HOST", "smtp.gmail.com"), port: Number(env("SMTP_PORT", "465")), tls: true, auth: { username: user, password: env("SMTP_PASS") } },
-    });
+    const transport = mailer();
     try {
-      await client.send({
+      await transport.sendMail({
         from: `NutriLife <${user}>`,
         to: user,
         subject: "Prueba de recordatorios NutriLife",
-        content: "Si lees esto, los recordatorios de citas por correo están bien configurados.",
+        text: "Si lees esto, los recordatorios de citas por correo están bien configurados.",
       });
       return Response.json({ ok: true, to: user });
     } catch (e) {
       return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) });
     } finally {
-      await client.close().catch(() => {});
+      transport.close();
     }
   }
   const sql = postgres(env("SUPABASE_DB_URL"), { prepare: false, max: 1 });
   const results: Array<{ id: string; channel: string | null; ok: boolean; error?: string }> = [];
-  let smtp: SMTPClient | null = null;
+  let smtp: ReturnType<typeof mailer> | null = null;
 
   try {
     const due = await sql<Due[]>`select * from private.appointments_due_reminders(24)`;
@@ -133,15 +150,8 @@ Deno.serve(async (req) => {
       let channel: "email" | "whatsapp" | null = null;
       try {
         if (d.patient_email && env("SMTP_PASS")) {
-          smtp ??= new SMTPClient({
-            connection: {
-              hostname: env("SMTP_HOST", "smtp.gmail.com"),
-              port: Number(env("SMTP_PORT", "465")),
-              tls: true,
-              auth: { username: env("SMTP_USER", "contact.nutrilife.app@gmail.com"), password: env("SMTP_PASS") },
-            },
-          });
-          await smtp.send({
+          smtp ??= mailer();
+          await smtp.sendMail({
             from: `${d.clinic_name} <${env("SMTP_USER", "contact.nutrilife.app@gmail.com")}>`,
             to: d.patient_email,
             subject: `Recordatorio: tu cita del ${whenText(d)}`,
@@ -162,7 +172,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ sent: results.filter((r) => r.ok).length, results });
   } finally {
-    await smtp?.close().catch(() => {});
+    smtp?.close();
     await sql.end();
   }
 });
