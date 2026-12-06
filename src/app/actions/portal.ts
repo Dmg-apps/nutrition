@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { fixedMealRequestSchema, MEAL_SLOTS } from "@/lib/diet/fixed-meals";
+import { fixedMealRequestSchema, MEAL_SLOTS, parseFixedMealRequests, parseFixedMeals } from "@/lib/diet/fixed-meals";
 import { requirePatient } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ALLERGEN_OPTIONS, INTOLERANCE_OPTIONS } from "@/lib/patients/constants";
@@ -81,11 +81,43 @@ export async function savePreferences(_prev: ActionState, formData: FormData): P
   });
   if (!parsed.success) return { ok: false, message: "Revisa los campos.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const supabase = await createClient();
-  const { data: me } = await supabase.from("patients").select("id").maybeSingle();
+  const { data: me } = await supabase.from("patients").select("id, allergies, intolerances, allergies_other, aversions, fixed_meals").maybeSingle();
   if (!me) return { ok: false, message: "No se encontró tu ficha." };
+  let data = parsed.data;
+  if (formData.get("mode") === "add") {
+    // «Añadir»: se suma a lo que ya hay (la solicitud en revisión o, si no hay, la ficha). Nunca quita nada.
+    const { data: prev } = await supabase
+      .from("patient_preferences")
+      .select("allergies, intolerances, allergies_other, likes, dislikes, fixed_meals, updated_at, reviewed_at")
+      .maybeSingle();
+    const inReview = !!prev && (!prev.reviewed_at || prev.reviewed_at < prev.updated_at);
+    const base = inReview
+      ? { allergies: prev.allergies, intolerances: prev.intolerances, allergies_other: prev.allergies_other, dislikes: prev.dislikes, fixed: parseFixedMealRequests(prev.fixed_meals) }
+      : {
+          allergies: me.allergies,
+          intolerances: me.intolerances,
+          allergies_other: me.allergies_other,
+          dislikes: me.aversions,
+          fixed: parseFixedMeals(me.fixed_meals).map((m) => ({ slot: m.slot, description: m.title })),
+        };
+    const union = (a: string[], b: string[]) => {
+      const seen = new Set(a.map((x) => x.trim().toLowerCase()));
+      return [...a, ...b.filter((x) => !seen.has(x.trim().toLowerCase()))];
+    };
+    const other = [base.allergies_other?.trim(), data.allergies_other?.trim()].filter(Boolean).join(", ");
+    data = {
+      allergies: union(base.allergies, data.allergies) as typeof data.allergies,
+      intolerances: union(base.intolerances, data.intolerances) as typeof data.intolerances,
+      allergies_other: other ? other.slice(0, 500) : null,
+      likes: union(prev?.likes ?? [], data.likes).slice(0, 60),
+      dislikes: union(base.dislikes, data.dislikes).slice(0, 60),
+      notes: data.notes,
+      fixed_meals: [...base.fixed, ...data.fixed_meals.filter((m) => !base.fixed.some((b) => b.slot === m.slot))].slice(0, 6),
+    };
+  }
   const { error } = await supabase
     .from("patient_preferences")
-    .upsert({ ...parsed.data, patient_id: me.id, clinic_id: "00000000-0000-0000-0000-000000000000" }, { onConflict: "patient_id" });
+    .upsert({ ...data, patient_id: me.id, clinic_id: "00000000-0000-0000-0000-000000000000" }, { onConflict: "patient_id" });
   if (error) return { ok: false, message: "No se pudo guardar." };
   revalidatePath("/portal/perfil");
   return { ok: true, message: "Solicitud enviada. Tu nutricionista la revisará antes de cambiar tu ficha." };

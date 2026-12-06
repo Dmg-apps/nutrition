@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { fixedMealsSchema } from "@/lib/diet/fixed-meals";
+import { fixedMealsSchema, parseFixedMealRequests } from "@/lib/diet/fixed-meals";
 import { requireNutritionist } from "@/lib/auth";
 import { CONSENT_TYPES, CONSENT_VERSION } from "@/lib/patients/constants";
 import { patientFormDataToObject, patientSchema } from "@/lib/patients/schema";
@@ -331,8 +331,41 @@ export async function saveFixedMeals(patientId: string, meals: unknown): Promise
   const parsed = fixedMealsSchema.safeParse(meals);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Revisa las comidas fijas." };
   const supabase = await createClient();
-  const { error } = await supabase.from("patients").update({ fixed_meals: parsed.data }).eq("id", patientId);
-  if (error) return { ok: false, message: GENERIC_ERROR };
+  const { data: patient, error } = await supabase
+    .from("patients")
+    .update({ fixed_meals: parsed.data })
+    .eq("id", patientId)
+    .select("allergies, intolerances, allergies_other, aversions")
+    .maybeSingle();
+  if (error || !patient) return { ok: false, message: GENERIC_ERROR };
+
+  // Si el paciente solo pedía comidas fijas y ya están todas creadas, su solicitud queda revisada.
+  let reviewed = false;
+  const { data: prefs } = await supabase
+    .from("patient_preferences")
+    .select("allergies, intolerances, allergies_other, dislikes, fixed_meals, updated_at, reviewed_at")
+    .eq("patient_id", patientId)
+    .maybeSingle();
+  if (prefs && (!prefs.reviewed_at || prefs.reviewed_at < prefs.updated_at)) {
+    const same = (a: string[], b: string[]) => {
+      const n = (x: string[]) => [...new Set(x.map((v) => v.trim().toLowerCase()))].sort().join("|");
+      return n(a) === n(b);
+    };
+    const noDietChanges =
+      same(prefs.allergies, patient.allergies) &&
+      same(prefs.intolerances, patient.intolerances) &&
+      same(prefs.dislikes, patient.aversions) &&
+      (prefs.allergies_other ?? "").trim().toLowerCase() === (patient.allergies_other ?? "").trim().toLowerCase();
+    const requested = parseFixedMealRequests(prefs.fixed_meals);
+    if (noDietChanges && requested.length && requested.every((r) => parsed.data.some((m) => m.slot === r.slot))) {
+      const { error: e2 } = await supabase.from("patient_preferences").update({ reviewed_at: new Date().toISOString() }).eq("patient_id", patientId);
+      reviewed = !e2;
+    }
+  }
   revalidatePath(`/pacientes/${patientId}`);
-  return { ok: true, message: parsed.data.length ? "Comidas fijas guardadas." : "Comidas fijas eliminadas." };
+  revalidatePath("/dashboard");
+  return {
+    ok: true,
+    message: !parsed.data.length ? "Comidas fijas eliminadas." : reviewed ? "Comidas fijas guardadas. La solicitud del paciente queda revisada." : "Comidas fijas guardadas.",
+  };
 }

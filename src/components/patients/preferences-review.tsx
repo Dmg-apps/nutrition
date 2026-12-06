@@ -71,6 +71,7 @@ export function PreferencesReview({ patientId, prefs, recorded }: { patientId: s
   const otherChanged = norm(recorded.allergies_other ?? "") !== norm(prefs.allergies_other ?? "");
   const hasChanges = allergies.added.length + allergies.removed.length + intolerances.added.length + intolerances.removed.length + aversions.added.length + aversions.removed.length > 0 || otherChanged;
   const removesAllergy = allergies.removed.length + intolerances.removed.length > 0;
+  const fixedRequests = sortBySlot(parseFixedMealRequests(prefs.fixed_meals));
 
   const run = (apply: boolean) =>
     start(async () => {
@@ -88,12 +89,18 @@ export function PreferencesReview({ patientId, prefs, recorded }: { patientId: s
         </div>
         {pendingReview && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => run(false)}>
-              Mantener la ficha
-            </Button>
-            {hasChanges && (
-              <Button size="sm" disabled={pending} onClick={() => run(true)}>
-                Aplicar cambios a la ficha
+            {hasChanges ? (
+              <>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => run(false)}>
+                  Mantener la ficha
+                </Button>
+                <Button size="sm" disabled={pending} onClick={() => run(true)}>
+                  Aplicar cambios a la ficha
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => run(false)}>
+                Marcar como revisada
               </Button>
             )}
           </div>
@@ -116,23 +123,34 @@ export function PreferencesReview({ patientId, prefs, recorded }: { patientId: s
           <DiffRow label="No le gusta / no come" {...aversions} />
         </dl>
       ) : (
-        <p className="text-[13px] text-ink-muted">{pendingReview ? "Sin cambios respecto a la ficha en alergias ni aversiones." : "Lo que consta en la ficha coincide con lo revisado."}</p>
+        <p className="text-[13px] text-ink-muted">
+          {!pendingReview
+            ? "Lo que consta en la ficha coincide con lo revisado."
+            : fixedRequests.length
+              ? "No pide cambios en alergias ni aversiones. Pide una comida fija: créala con sus alimentos y cantidades y la solicitud se dará por revisada sola."
+              : "No pide cambios en alergias ni aversiones. Márcala como revisada."}
+        </p>
       )}
 
       <dl className="mt-3 grid gap-1 text-[13px] sm:grid-cols-[150px_1fr]">
         <dt className="text-xs text-ink-muted">Le gusta</dt>
         <dd>{prefs.likes.length ? prefs.likes.join(", ") : <span className="text-ink-faint">—</span>}</dd>
       </dl>
-      {parseFixedMealRequests(prefs.fixed_meals).length > 0 && (
+      {fixedRequests.length > 0 && (
         <dl className="mt-1 grid gap-1 text-[13px] sm:grid-cols-[150px_1fr]">
-          <dt className="text-xs text-ink-muted">Comidas fijas</dt>
-          <dd className="grid gap-0.5">
-            {sortBySlot(parseFixedMealRequests(prefs.fixed_meals)).map((r) => (
-              <span key={r.slot}>
-                <span className="text-ink-muted">{MEAL_LABEL[r.slot]}:</span> {r.description}
+          <dt className="text-xs text-ink-muted">Comida fija que pide</dt>
+          <dd className="grid gap-1.5">
+            {fixedRequests.map((r) => (
+              <span key={r.slot} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  <span className="text-ink-muted">{MEAL_LABEL[r.slot]}:</span> {r.description}
+                </span>
+                <Button size="sm" asChild>
+                  <a href={`/pacientes/${patientId}?tab=resumen&crear=${r.slot}#comidas-fijas`}>Crear comida fija</a>
+                </Button>
               </span>
             ))}
-            <span className="text-[11px] text-ink-faint">Configúralas con alimentos y cantidades en «Comidas fijas» (pestaña Resumen).</span>
+            <span className="text-[11px] text-ink-faint">Añade los alimentos y las cantidades y pulsa «Guardar comidas fijas».</span>
           </dd>
         </dl>
       )}

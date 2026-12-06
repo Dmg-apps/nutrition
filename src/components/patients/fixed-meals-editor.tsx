@@ -43,15 +43,18 @@ export function FixedMealsEditor({
   initial,
   foods,
   requests,
+  autoCreate,
 }: {
   patientId: string;
+  /** Viene de «Crear comida fija» en la solicitud del paciente: abre ya el borrador de ese momento del día. */
+  autoCreate?: MealSlot;
   initial: FixedMeal[];
   /** Datos actuales de los alimentos guardados (energía y unidad). */
   foods: Record<string, { kcal: number; unit: string; density_g_ml: number }>;
   requests: FixedMealRequest[];
 }) {
-  const [meals, setMeals] = useState<EditorMeal[]>(() =>
-    sortBySlot(initial).map((m) => ({
+  const [meals, setMeals] = useState<EditorMeal[]>(() => {
+    const saved: EditorMeal[] = sortBySlot(initial).map((m) => ({
       key: key(),
       slot: m.slot,
       title: m.title,
@@ -61,9 +64,12 @@ export function FixedMealsEditor({
         const meta = { unit: (f?.unit === "ml" ? "ml" : "g") as "g" | "ml", density_g_ml: f ? Number(f.density_g_ml) : 1 };
         return { key: key(), food_id: i.food_id, name: i.name, grams: qtyText(i.grams, meta), kcal: f ? Number(f.kcal) : null, ...meta };
       }),
-    })),
-  );
-  const [dirty, setDirty] = useState(false);
+    }));
+    const req = autoCreate ? requests.find((r) => r.slot === autoCreate) : undefined;
+    if (req && !saved.some((m) => m.slot === req.slot)) saved.push({ key: key(), slot: req.slot, title: req.description.slice(0, 120), exact: false, items: [] });
+    return sortBySlot(saved);
+  });
+  const [dirty, setDirty] = useState(() => !!autoCreate && requests.some((r) => r.slot === autoCreate) && !initial.some((m) => m.slot === autoCreate));
   const [pending, start] = useTransition();
   const used = new Set(meals.map((m) => m.slot));
   const free = MEAL_SLOTS.filter((s) => !used.has(s));

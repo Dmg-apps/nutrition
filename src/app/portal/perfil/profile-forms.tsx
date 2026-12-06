@@ -49,65 +49,197 @@ export function ContactForm({ fullName, email, phone }: { fullName: string; emai
   );
 }
 
-export function PreferencesForm({
-  initial,
+export interface DietData {
+  allergies: string[];
+  intolerances: string[];
+  allergies_other: string | null;
+  dislikes: string[];
+  fixed_meals: FixedMealRequest[];
+}
+
+type Mode = "ver" | "anadir" | "editar";
+
+const norm = (v: string) => v.trim().toLowerCase();
+
+/** Cada elemento con su estado: aceptado en la ficha, añadido en revisión o pedido quitar en revisión. */
+function withStatus(recorded: string[], requested: string[] | null) {
+  if (!requested) return recorded.map((v) => ({ v, st: "ok" as const }));
+  const r = new Set(recorded.map(norm));
+  const q = new Set(requested.map(norm));
+  return [
+    ...recorded.map((v) => ({ v, st: q.has(norm(v)) ? ("ok" as const) : ("quitar" as const) })),
+    ...requested.filter((v) => !r.has(norm(v))).map((v) => ({ v, st: "nuevo" as const })),
+  ];
+}
+
+function StatusList({ items, empty, danger }: { items: Array<{ v: string; st: "ok" | "nuevo" | "quitar" }>; empty: string; danger?: boolean }) {
+  if (!items.length) return <span className="text-ink-faint">{empty}</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {items.map(({ v, st }) => (
+        <Badge key={`${st}-${v}`} tone={st === "ok" ? (danger ? "danger" : "neutral") : "warning"}>
+          <span className={st === "quitar" ? "line-through" : undefined}>{v}</span>
+          {st !== "ok" && <span className="font-normal"> · {st === "quitar" ? "pides quitarlo, en revisión" : "en revisión"}</span>}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
+export function MyDiet({
+  dietLabel,
+  recorded,
+  requested,
+  likes,
+  sentAt,
 }: {
-  initial: { allergies: string[]; intolerances: string[]; allergies_other: string | null; likes: string[]; dislikes: string[]; notes: string | null; fixed_meals: FixedMealRequest[] } | null;
+  dietLabel: string;
+  /** Lo aceptado por el nutricionista (ficha). */
+  recorded: DietData;
+  /** Lo enviado y aún sin revisar, o null si no hay nada pendiente. */
+  requested: DietData | null;
+  likes: string[];
+  sentAt: string | null;
 }) {
+  const [mode, setMode] = useState<Mode>("ver");
+  const allergyLabel = (v: string) => ALLERGEN_OPTIONS.find((o) => o.value === v)?.label ?? v;
+  const intolLabel = (v: string) => `${INTOLERANCE_OPTIONS.find((o) => o.value === v)?.label ?? v} (intolerancia)`;
+  const other = (d: DietData) => (d.allergies_other ? d.allergies_other.split(/,\s*/).filter(Boolean) : []);
+  const fixedText = (d: DietData) => d.fixed_meals.map((m) => `${MEAL_LABEL[m.slot]}: ${m.description}`);
+  // Lo vigente para editar o añadir: lo que está en revisión, o la ficha si no hay nada pendiente.
+  const current = requested ?? recorded;
+
+  return (
+    <div className="grid gap-4">
+      {requested && (
+        <p className="rounded-lg border border-warning-700/25 bg-warning-50/60 px-3 py-2 text-[13px] text-warning-700">
+          Tienes cambios <strong>en revisión</strong>{sentAt ? ` (enviados el ${new Date(sentAt).toLocaleDateString("es-ES", { day: "numeric", month: "long" })})` : ""}. Tu
+          nutricionista los revisará antes de pasarlos a tu ficha.
+        </p>
+      )}
+
+      {mode === "ver" ? (
+        <>
+          <dl className="grid gap-3 text-[13px] sm:grid-cols-[180px_1fr]">
+            <dt className="text-xs text-ink-muted">Tipo de alimentación</dt>
+            <dd>{dietLabel}</dd>
+            <dt className="text-xs text-ink-muted">Alergias</dt>
+            <dd>
+              <StatusList
+                danger
+                empty="Ninguna"
+                items={[
+                  ...withStatus(recorded.allergies.map(allergyLabel), requested ? requested.allergies.map(allergyLabel) : null),
+                  ...withStatus(other(recorded), requested ? other(requested) : null),
+                ]}
+              />
+            </dd>
+            <dt className="text-xs text-ink-muted">Intolerancias</dt>
+            <dd>
+              <StatusList danger empty="Ninguna" items={withStatus(recorded.intolerances.map(intolLabel), requested ? requested.intolerances.map(intolLabel) : null)} />
+            </dd>
+            <dt className="text-xs text-ink-muted">No te gusta o no comes</dt>
+            <dd>
+              <StatusList empty="Nada" items={withStatus(recorded.dislikes, requested ? requested.dislikes : null)} />
+            </dd>
+            <dt className="text-xs text-ink-muted">Comidas fijas</dt>
+            <dd>
+              <StatusList empty="Ninguna" items={withStatus(fixedText(recorded), requested ? fixedText(requested) : null)} />
+            </dd>
+            <dt className="text-xs text-ink-muted">Te gusta</dt>
+            <dd>{likes.length ? likes.join(", ") : <span className="text-ink-faint">Nada indicado</span>}</dd>
+          </dl>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => setMode("editar")}>
+              Editar
+            </Button>
+            <Button onClick={() => setMode("anadir")}>Añadir</Button>
+          </div>
+        </>
+      ) : (
+        <DietForm mode={mode} current={current} likes={likes} onDone={() => setMode("ver")} />
+      )}
+    </div>
+  );
+}
+
+function DietForm({ mode, current, likes, onDone }: { mode: "anadir" | "editar"; current: DietData; likes: string[]; onDone: () => void }) {
   const [state, onSubmit, pending] = useFormAction(savePreferences);
   useToast(state);
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
+  const add = mode === "anadir";
+  const allergyOpts = add ? ALLERGEN_OPTIONS.filter((a) => !current.allergies.includes(a.value)) : ALLERGEN_OPTIONS;
+  const intolOpts = add ? INTOLERANCE_OPTIONS.filter((a) => !current.intolerances.includes(a.value)) : INTOLERANCE_OPTIONS;
+  const slots = add ? REQUEST_SLOTS.filter((s) => !current.fixed_meals.some((m) => m.slot === s)) : REQUEST_SLOTS;
   return (
     <form onSubmit={onSubmit} className="grid gap-5" noValidate>
-      <div>
-        <p className="mb-2 text-xs font-medium text-ink-soft">Alergias</p>
-        <div className="flex flex-wrap gap-1.5">
-          {ALLERGEN_OPTIONS.map((a) => (
-            <CheckboxPill key={a.value} name="allergies" value={a.value} label={a.label} defaultChecked={initial?.allergies.includes(a.value)} />
-          ))}
+      <input type="hidden" name="mode" value={add ? "add" : "edit"} />
+      <p className="text-[13px] text-ink-muted">
+        {add
+          ? "Indica solo lo nuevo. Se sumará a lo que ya consta y tu nutricionista lo revisará."
+          : "Cambia o quita lo que no sea correcto. Tu nutricionista revisará los cambios antes de pasarlos a tu ficha."}
+      </p>
+      {allergyOpts.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-medium text-ink-soft">{add ? "Añadir alergias" : "Alergias"}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {allergyOpts.map((a) => (
+              <CheckboxPill key={a.value} name="allergies" value={a.value} label={a.label} defaultChecked={!add && current.allergies.includes(a.value)} />
+            ))}
+          </div>
         </div>
-      </div>
-      <div>
-        <p className="mb-2 text-xs font-medium text-ink-soft">Intolerancias</p>
-        <div className="flex flex-wrap gap-1.5">
-          {INTOLERANCE_OPTIONS.map((a) => (
-            <CheckboxPill key={a.value} name="intolerances" value={a.value} label={a.label} defaultChecked={initial?.intolerances.includes(a.value)} />
-          ))}
+      )}
+      {intolOpts.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-medium text-ink-soft">{add ? "Añadir intolerancias" : "Intolerancias"}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {intolOpts.map((a) => (
+              <CheckboxPill key={a.value} name="intolerances" value={a.value} label={a.label} defaultChecked={!add && current.intolerances.includes(a.value)} />
+            ))}
+          </div>
         </div>
-      </div>
-      <Field label="Otras alergias o intolerancias" htmlFor="pf_other">
-        <Input id="pf_other" name="allergies_other" defaultValue={initial?.allergies_other ?? ""} />
+      )}
+      <Field label={add ? "Otras alergias o intolerancias nuevas" : "Otras alergias o intolerancias"} htmlFor="pf_other" hint={add ? "Separadas por comas, p. ej. kiwi, melocotón." : undefined}>
+        <Input id="pf_other" name="allergies_other" defaultValue={add ? "" : (current.allergies_other ?? "")} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Alimentos que te gustan" htmlFor="pf_likes" hint="Separados por comas. Los tendremos en cuenta en tus menús.">
-          <Textarea id="pf_likes" name="likes" defaultValue={initial?.likes.join(", ") ?? ""} className="min-h-20" placeholder="p. ej. salmón, avena, aguacate" />
+        <Field label={add ? "Más alimentos que te gustan" : "Alimentos que te gustan"} htmlFor="pf_likes" hint="Separados por comas. Los tendremos en cuenta en tus menús.">
+          <Textarea id="pf_likes" name="likes" defaultValue={add ? "" : likes.join(", ")} className="min-h-20" placeholder="p. ej. salmón, avena, aguacate" />
         </Field>
-        <Field label="Alimentos que no te gustan o no comes" htmlFor="pf_dislikes" hint="Por gusto, motivos religiosos o culturales.">
-          <Textarea id="pf_dislikes" name="dislikes" defaultValue={initial?.dislikes.join(", ") ?? ""} className="min-h-20" placeholder="p. ej. coliflor, hígado" />
+        <Field label={add ? "Más alimentos que no te gustan o no comes" : "Alimentos que no te gustan o no comes"} htmlFor="pf_dislikes" hint="Por gusto, motivos religiosos o culturales.">
+          <Textarea id="pf_dislikes" name="dislikes" defaultValue={add ? "" : current.dislikes.join(", ")} className="min-h-20" placeholder="p. ej. coliflor, hígado" />
         </Field>
       </div>
-      <fieldset className="grid gap-3">
-        <legend className="mb-1 text-xs font-medium text-ink-soft">
-          ¿Hay alguna comida que quieras hacer siempre?
-          <span className="block font-normal text-ink-faint">Opcional. Por ejemplo, si siempre desayunas café con leche y tostadas, tu nutricionista lo incluirá así en tus menús.</span>
-        </legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {REQUEST_SLOTS.map((slot) => (
-            <Field key={slot} label={MEAL_LABEL[slot]} htmlFor={`pf_fixed_${slot}`}>
-              <Input
-                id={`pf_fixed_${slot}`}
-                name={`fixed_${slot}`}
-                maxLength={300}
-                defaultValue={initial?.fixed_meals.find((m) => m.slot === slot)?.description ?? ""}
-                placeholder={slot === "desayuno" ? "p. ej. café con leche y tostadas con tomate" : ""}
-              />
-            </Field>
-          ))}
-        </div>
-      </fieldset>
+      {slots.length > 0 && (
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-xs font-medium text-ink-soft">
+            ¿Hay alguna comida que quieras hacer siempre?
+            <span className="block font-normal text-ink-faint">Opcional. Por ejemplo, si siempre desayunas café con leche y tostadas, tu nutricionista lo incluirá así en tus menús.</span>
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {slots.map((slot) => (
+              <Field key={slot} label={MEAL_LABEL[slot]} htmlFor={`pf_fixed_${slot}`}>
+                <Input
+                  id={`pf_fixed_${slot}`}
+                  name={`fixed_${slot}`}
+                  maxLength={300}
+                  defaultValue={add ? "" : (current.fixed_meals.find((m) => m.slot === slot)?.description ?? "")}
+                  placeholder={slot === "desayuno" ? "p. ej. café con leche y tostadas con tomate" : ""}
+                />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <Field label="Comentario para tu nutricionista (opcional)" htmlFor="pf_notes" hint="Por ejemplo, por qué algo de tu ficha no es correcto.">
-        <Textarea id="pf_notes" name="notes" defaultValue={initial?.notes ?? ""} className="min-h-16" />
+        <Textarea id="pf_notes" name="notes" className="min-h-16" />
       </Field>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
+          Cancelar
+        </Button>
         <Button type="submit" disabled={pending}>
           {pending ? "Enviando…" : "Enviar a mi nutricionista"}
         </Button>

@@ -52,7 +52,7 @@ type TabKey = (typeof TABS)[number]["key"];
 
 type Params = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; creado?: string; guardado?: string; periodo?: string; origen?: string }>;
+  searchParams: Promise<{ tab?: string; crear?: string; creado?: string; guardado?: string; periodo?: string; origen?: string }>;
 };
 
 export default async function PatientPage({ params, searchParams }: Params) {
@@ -214,7 +214,7 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 <Property label="Familiares">{patient.family_history}</Property>
                 <Property label="Sueño">{patient.sleep_quality ? SLEEP_LABEL[patient.sleep_quality] : null}</Property>
                 <Property label="Estrés">{patient.stress_level ? STRESS_LABEL[patient.stress_level] : null}</Property>
-                <Property label="Hidratación">{patient.hydration_liters != null ? formatNumber(patient.hydration_liters, "L/día") : null}</Property>
+                <Property label="Hidratación">{patient.hydration_liters != null ? formatNumber(patient.hydration_liters, "l/día") : null}</Property>
               </PropertyList>
             </Section>
             <Section title="Alimentación">
@@ -234,9 +234,9 @@ export default async function PatientPage({ params, searchParams }: Params) {
                 </Property>
               </PropertyList>
             </Section>
-            <Section title="Comidas fijas">
+            <Section title="Comidas fijas" id="comidas-fijas">
               <p className="mb-3 text-xs text-ink-muted">Lo que el paciente quiere comer siempre. El generador de dietas las pone todos los días en ese momento.</p>
-              <FixedMealsEditor patientId={patient.id} initial={fixedMeals} foods={fixedFoodMeta} requests={fixedRequests} />
+              <FixedMealsEditor patientId={patient.id} initial={fixedMeals} foods={fixedFoodMeta} requests={fixedRequests} autoCreate={fixedRequests.find((r) => r.slot === sp.crear)?.slot} />
             </Section>
             <Section title={patient.sex === "female" ? "Salud de la mujer" : "Salud del hombre"}>
               <PropertyList>
@@ -550,9 +550,9 @@ function series(ms: Array<Record<string, unknown>>, key: string): MetricPoint[] 
     .map((m) => ({ date: String(m.measured_at), value: Number(m[key]) }));
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className="py-5 first:pt-0">
+    <section id={id} className="scroll-mt-20 py-5 first:pt-0">
       <h2 className="mb-3 text-[13px] font-semibold text-ink">{title}</h2>
       {children}
     </section>
