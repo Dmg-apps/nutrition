@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(55);
+select plan(56);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -174,6 +174,8 @@ values ('30000000-0000-0000-0000-0000000000a1', 'Alimento privado A', 'otros', 1
 select is((select clinic_id from public.foods where name = 'Alimento privado A'),
   '10000000-0000-0000-0000-00000000000a'::uuid, 'alimento propio forzado a la consulta del profesional');
 select is((select source from public.foods where name = 'Alimento privado A'), 'propio', 'un alimento creado nunca se marca como oficial');
+select lives_ok($$insert into public.foods (name, category, kcal, protein_g, carbs_g, fat_g) values ('Segundo alimento A', 'otros', 50, 2, 8, 1)$$,
+  'una consulta puede tener varios alimentos propios');
 insert into public.recipes (name) values ('Receta privada A');
 insert into public.recipe_ingredients (recipe_id, food_id, grams)
 select r.id, f.id, 120 from public.recipes r, public.foods f where r.name = 'Receta privada A' and f.name = 'Alimento privado A';

@@ -8,8 +8,8 @@ import { initialActionState, type ActionState } from "@/lib/validation";
  * React 19 aplica al usar `<form action>`. Así, si la validación falla, el
  * usuario no pierde lo que ha escrito. Uso: `<form onSubmit={onSubmit}>`.
  */
-export function useFormAction(action: (prev: ActionState, formData: FormData) => Promise<ActionState>) {
-  const [state, dispatch, actionPending] = useActionState(action, initialActionState);
+export function useFormAction<S extends ActionState = ActionState>(action: (prev: S, formData: FormData) => Promise<S>) {
+  const [state, dispatch, actionPending] = useActionState<S, FormData>(action, initialActionState as Awaited<S>);
   const [transitionPending, startTransition] = useTransition();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

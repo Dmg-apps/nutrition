@@ -4,6 +4,7 @@ Genera la migración SQL del catálogo base de alimentos a partir de USDA SR28.
 Uso (desde la raíz del repo):
     mkdir -p /tmp/sr28 && (cd /tmp/sr28 && npm pack fda-nutrient-database@1.0.2 && tar xzf fda-nutrient-database-1.0.2.tgz)
     python3 -I scripts/foods/build_seed.py /tmp/sr28/package/data/ABBREV.txt > supabase/migrations/<ts>_foods_seed.sql
+    python3 -I scripts/foods/build_seed.py /tmp/sr28/package/data/ABBREV.txt --extra > supabase/migrations/<ts>_foods_more.sql
 
 Criterios:
   * Valores por 100 g de porción comestible, tal cual SR28 (dominio público, USDA ARS).
@@ -17,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from curated import FOODS  # noqa: E402
+from curated_extra import FOODS_EXTRA  # noqa: E402
 
 # Columnas del fichero ABBREV de SR28
 COL = {
@@ -58,7 +60,7 @@ def q(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def main(path):
+def main(path, extra=False):
     rows = {}
     for line in open(path, encoding="latin-1"):
         f = line.rstrip("\r\n").split("^")
@@ -71,7 +73,7 @@ def main(path):
         "  sugars_g, fat_g, sat_fat_g, fiber_g, salt_g, micros, allergens) values",
     ]
     values = []
-    for code, name, category, allergens in FOODS:
+    for code, name, category, allergens in (FOODS_EXTRA if extra else FOODS):
         f = rows[code]
         carbs = num(f, "carbs")
         fiber = num(f, "fiber") or 0.0
@@ -99,4 +101,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], extra="--extra" in sys.argv[2:])

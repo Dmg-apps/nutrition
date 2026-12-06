@@ -11,7 +11,7 @@ import { ALLERGEN_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatNumber } from "@/lib/utils";
-import { FoodForm } from "./food-form";
+import { FoodForm } from "@/components/recipes/food-form";
 
 export const metadata: Metadata = { title: "Alimentos" };
 

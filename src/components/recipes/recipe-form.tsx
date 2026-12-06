@@ -15,6 +15,7 @@ import { ALLERGEN_OPTIONS, labelOf } from "@/lib/patients/constants";
 import { MEAL_TYPE_OPTIONS, SUGGESTED_TAGS } from "@/lib/recipes/constants";
 import { cn, formatNumber } from "@/lib/utils";
 import type { ActionState } from "@/lib/validation";
+import { NewFoodDialog } from "@/components/recipes/food-form";
 
 export interface EditableIngredient {
   key: string;
@@ -324,6 +325,7 @@ function Macro({ label, value }: { label: string; value: number }) {
 /** Buscador de alimentos con teclado (↑ ↓ ↵). */
 export function FoodPicker({ onPick }: { onPick: (f: FoodHit) => void }) {
   const [q, setQ] = useState("");
+  const [creating, setCreating] = useState<string | null>(null);
   const [hits, setHits] = useState<FoodHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -397,9 +399,17 @@ export function FoodPicker({ onPick }: { onPick: (f: FoodHit) => void }) {
           ) : visible.length === 0 ? (
             <p className="px-3 py-3 text-xs text-ink-muted">
               Sin resultados.{" "}
-              <Link href="/recetario/alimentos" className="font-medium text-ink underline-offset-2 hover:underline">
-                Crear un alimento propio
-              </Link>
+              <button
+                type="button"
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => {
+                  setCreating(q.trim());
+                  setOpen(false);
+                }}
+                className="font-medium text-ink underline-offset-2 hover:underline"
+              >
+                Crear «{q.trim()}» como alimento nuevo
+              </button>
             </p>
           ) : (
             visible.map((f, i) => (
@@ -423,8 +433,30 @@ export function FoodPicker({ onPick }: { onPick: (f: FoodHit) => void }) {
               </button>
             ))
           )}
+          {visible.length > 0 && (
+            <button
+              type="button"
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={() => {
+                setCreating(q.trim());
+                setOpen(false);
+              }}
+              className="mt-1 flex w-full items-center gap-3 rounded-md border-t border-sand-100 px-2.5 py-2 text-left text-xs text-ink-muted hover:bg-sand-100 hover:text-ink"
+            >
+              <Plus className="size-3.5" aria-hidden /> ¿No está? Crear «{q.trim()}» como alimento nuevo
+            </button>
+          )}
         </div>
       )}
+      <NewFoodDialog
+        open={creating !== null}
+        name={creating ?? ""}
+        onOpenChange={(v) => !v && setCreating(null)}
+        onCreated={(f) => {
+          onPick(f);
+          setQ("");
+        }}
+      />
     </div>
   );
 }

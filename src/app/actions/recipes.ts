@@ -209,15 +209,21 @@ const foodSchema = z
     }
   });
 
-export async function createFood(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export type CreateFoodState = ActionState & { food?: FoodHit };
+
+export async function createFood(_prev: CreateFoodState, formData: FormData): Promise<CreateFoodState> {
   await requireNutritionist();
   const parsed = foodSchema.safeParse({ ...Object.fromEntries(formData), allergens: formData.getAll("allergens") });
   if (!parsed.success) return { ok: false, message: "Revisa los campos marcados.", fieldErrors: fieldErrorsFrom(parsed.error) };
   const supabase = await createClient();
-  const { error } = await supabase.from("foods").insert({ ...parsed.data, clinic_id: "00000000-0000-0000-0000-000000000000" });
-  if (error) return { ok: false, message: "No se pudo guardar el alimento." };
+  const { data, error } = await supabase
+    .from("foods")
+    .insert({ ...parsed.data, clinic_id: "00000000-0000-0000-0000-000000000000" })
+    .select(FOOD_COMPOSITION_COLUMNS)
+    .single();
+  if (error || !data) return { ok: false, message: "No se pudo guardar el alimento." };
   revalidatePath("/recetario/alimentos");
-  return { ok: true, message: `«${parsed.data.name}» añadido a tus alimentos.` };
+  return { ok: true, message: `«${parsed.data.name}» añadido a tus alimentos.`, food: data as unknown as FoodHit };
 }
 
 export async function deleteFood(foodId: string): Promise<ActionState> {
