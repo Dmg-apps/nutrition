@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseOtherAllergies,
   unsafeFoodsIn,
+  substituteFood,
   titleMissingFoods,
   titleFromItems,
   allowedFoods,
@@ -56,8 +57,32 @@ describe("filtros de seguridad del generador", () => {
 
   it("excluye aversiones sin importar tildes ni mayúsculas", () => {
     const c = buildConstraints({ diet: "omnivora", allergies: [], intolerances: [], aversions: ["COLIFLOR"], declared: { allergies: [], intolerances: [], dislikes: ["salmon"] } });
-    expect(exclusionReason(foods[5], c)).toBe("aversión: coliflor");
-    expect(exclusionReason(foods[3], c)).toBe("aversión: salmon");
+    expect(exclusionReason(foods[5], c)).toBe("no le gusta: coliflor");
+    expect(exclusionReason(foods[3], c)).toBe("no le gusta: salmon");
+  });
+
+  it("entiende sinónimos, grupos, plurales y frases del paciente", () => {
+    const c = buildConstraints({
+      diet: "omnivora", allergies: [], intolerances: [], aversions: [],
+      declared: { allergies: [], intolerances: [], dislikes: ["No me gusta el cacao", "tomates", "pescado", "legumbres"] },
+    });
+    expect(exclusionReason(f({ name: "Cacao puro en polvo" }), c)).toBe("no le gusta: cacao");
+    expect(exclusionReason(f({ name: "Chocolate negro 70-85 %" }), c)).toBe("no le gusta: cacao");
+    expect(exclusionReason(f({ name: "Tomate frito / salsa de tomate" }), c)).toBe("no le gusta: tomates");
+    expect(exclusionReason(f({ name: "Merluza (cruda)", origin: "pescado" }), c)).toBe("no le gusta: pescado");
+    expect(exclusionReason(f({ name: "Garbanzos (cocidos)", category: "legumbres" }), c)).toBe("no le gusta: legumbres");
+    expect(exclusionReason(f({ name: "Manzana" }), c)).toBeNull();
+    // Palabra completa: «pan» no excluye la panceta.
+    const pan = buildConstraints({ diet: "omnivora", allergies: [], intolerances: [], aversions: ["pan"] });
+    expect(exclusionReason(f({ name: "Panceta / bacon" }), pan)).toBeNull();
+    expect(exclusionReason(f({ name: "Pan de centeno" }), pan)).toBe("no le gusta: pan");
+  });
+
+  it("los gustos avisan pero no cuentan como problema de seguridad", () => {
+    const c = buildConstraints({ diet: "omnivora", allergies: [], intolerances: [], aversions: ["cacao"] });
+    const plan = [f({ name: "Cacao puro en polvo" })];
+    expect(unsafeFoodsIn(plan, c)).toEqual([]);
+    expect(unsafeFoodsIn(plan, c, "todo").map((x) => x.reason)).toEqual(["no le gusta: cacao"]);
   });
 });
 
@@ -172,5 +197,23 @@ describe("seguridad: alergias escritas a mano y coherencia del título", () => {
     ];
     expect(titleFromItems(items, "Cena")).toBe("Quinoa con pimiento rojo y calabacín");
     expect(titleFromItems([{ food: { ...f("Plátano", "frutas"), kcal: 89 }, grams: 110 }, { food: { ...f("Almendras", "frutos_secos"), kcal: 579 }, grams: 30 }], "Merienda")).toBe("Almendras con plátano");
+  });
+});
+
+describe("sustitución automática", () => {
+  it("cambia un alimento que no le gusta por otro parecido de la misma categoría", () => {
+    const c = buildConstraints({ diet: "omnivora", allergies: [], intolerances: [], aversions: ["cacao"] });
+    const cacao = f({ name: "Cacao puro en polvo", category: "azucares", kcal: 228, protein_g: 20, carbs_g: 10, fat_g: 14 });
+    const catalog = [
+      cacao,
+      f({ name: "Chocolate negro 70-85 %", category: "azucares", kcal: 600, protein_g: 8, carbs_g: 30, fat_g: 43 }),
+      f({ name: "Crema de almendras", category: "frutos_secos", kcal: 614, protein_g: 21, carbs_g: 10, fat_g: 55 }),
+      f({ name: "Miel", category: "azucares", kcal: 304, carbs_g: 82 }),
+      f({ name: "Azúcar", category: "azucares", kcal: 387, carbs_g: 100 }),
+    ];
+    const r = substituteFood(cacao, 10, catalog, c);
+    expect(r?.food.name).toBe("Miel");
+    expect(r?.grams).toBe(8);
+    expect(substituteFood(cacao, 10, [cacao], c)).toBeNull();
   });
 });

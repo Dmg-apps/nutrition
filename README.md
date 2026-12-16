@@ -68,7 +68,7 @@ npm run test:e2e        # prueba de humo con navegador real
 | Antropometría, histórico y gráficos | ✅ |
 | Motor de requerimientos (Mifflin, Harris-Benedict, Katch-McArdle, embarazo, lactancia, deportistas) | ✅ |
 | Dashboard (pacientes, seguimiento, actividad) | ✅ parcial (citas e ingresos con sus módulos) |
-| Recetario + base de alimentos (USDA SR28, 177 alimentos en español + alimentos propios, fotos privadas) | ✅ |
+| Recetario + base de alimentos (USDA SR28 + Ciqual de Anses, 539 alimentos en español + alimentos propios, fotos privadas) | ✅ |
 | Generador de dietas con IA (Gemini) + editor, aprobación, versiones, portal y lista de la compra | ✅ (IA gratuita: solo datos ficticios) |
 | Analíticas con IA: subida privada, transcripción, estado determinista, confirmación e interpretación separada | ✅ (IA gratuita: solo documentos ficticios) |
 | Agenda y recordatorios (Edge Function + pg_cron) | ✅ (falta `SMTP_PASS` en Supabase para enviar) |
@@ -78,7 +78,7 @@ npm run test:e2e        # prueba de humo con navegador real
 
 ## Base de alimentos
 
-- Catálogo base: 177 alimentos habituales en España mapeados por código oficial a **USDA SR28** (dominio público). Lista curada en `scripts/foods/curated.py`; la migración se genera con `scripts/foods/build_seed.py` (nunca se escriben valores a mano).
+- Catálogo base: 177 alimentos habituales en España mapeados por código oficial a **USDA SR28** (dominio público). Lista curada en `scripts/foods/curated.py`; la migración se genera con `scripts/foods/build_seed.py` (nunca se escriben valores a mano). Ampliado con `scripts/foods/curated_extra.py` (más USDA) y `scripts/foods/curated_ciqual.py` + `build_ciqual.py`: 137 alimentos y platos típicos de la tabla **Ciqual** de Anses (Licence Ouverte / Etalab 2.0, uso comercial permitido citando la fuente: «Anses. Table de composition nutritionnelle des aliments Ciqual»). La atribución aparece en el catálogo, el recetario y el PDF del plan. BEDCA no se usa: su licencia exige autorización expresa para uso comercial.
 - **Hidratos disponibles** (hidratos por diferencia − fibra), criterio UE. Sal = sodio × 2,5.
 - Los valores de las recetas no se almacenan: se calculan siempre a partir de los alimentos (`src/lib/nutrition/recipes.ts`).
 - Etiquetas calculadas (vegana, vegetariana, pescetariana, sin gluten, sin leche, alta en proteína ≥ 20 % kcal, alta en fibra ≥ 6 g/100 g según Reglamento CE 1924/2006).

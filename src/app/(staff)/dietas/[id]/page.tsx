@@ -17,13 +17,14 @@ import { FOOD_COMPOSITION_COLUMNS } from "@/lib/recipes/constants";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
 import { planSafetyIssues } from "@/lib/diet/patient-constraints";
+import { FixPlanButton } from "@/components/diets/fix-plan-button";
 
 export const metadata: Metadata = { title: "Plan nutricional" };
 
 const STATUS_TONE = { borrador: "warning", aprobado: "sage", archivado: "neutral" } as const;
 const STATUS_TEXT = { borrador: "Borrador", aprobado: "Aprobado", archivado: "Archivado" } as const;
 
-export default async function PlanPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nuevo?: string; version?: string }> }) {
+export default async function PlanPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nuevo?: string; version?: string; corregido?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
@@ -78,11 +79,14 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const fastingWindow = p.fasting && p.window ? `${p.window.start}–${p.window.end}` : null;
   // Se comprueba siempre con la ficha ACTUAL: una alergia añadida después invalida el plan.
   const safetyIssues = patient && plan.status !== "archivado" ? await planSafetyIssues(supabase, plan.id, patient.id) : [];
+  const unsafeIssues = safetyIssues.filter((i) => !i.taste);
+  const tasteIssues = safetyIssues.filter((i) => i.taste);
 
   return (
     <>
       {sp.nuevo && <FlashToast message={plan.generator === "ia" ? "Borrador generado. Revísalo antes de aprobarlo." : "Plantilla creada."} />}
       {sp.version && <FlashToast message="Nueva versión creada como borrador." />}
+      {sp.corregido && <FlashToast message="Versión corregida creada como borrador: revisa los cambios y apruébala." />}
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
@@ -122,10 +126,10 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
         </p>
       )}
 
-      {safetyIssues.length > 0 && (
+      {unsafeIssues.length > 0 && (
         <Alert tone="danger" title="Este plan contiene alimentos no aptos para el paciente" className="mb-4">
           <ul className="list-disc pl-4">
-            {safetyIssues.map((i) => (
+            {unsafeIssues.map((i) => (
               <li key={i.name}>
                 <strong>{i.name}</strong> · {i.reason} · en {i.meals} {i.meals === 1 ? "comida" : "comidas"}
               </li>
@@ -133,9 +137,27 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
           </ul>
           <p className="mt-2">
             {plan.status === "aprobado"
-              ? "La ficha del paciente ha cambiado después de aprobar el plan. Crea una nueva versión, cambia estos alimentos y apruébala; el paciente ve un aviso en su portal mientras tanto."
-              : "Cámbialos antes de aprobar: el plan no se podrá aprobar mientras los contenga."}
+              ? "La ficha del paciente ha cambiado después de aprobar el plan. Crea la versión corregida, revísala y apruébala; el paciente ve un aviso en su portal mientras tanto."
+              : "El plan no se podrá aprobar mientras los contenga."}
           </p>
+          {tasteIssues.length === 0 && <FixPlanButton planId={plan.id} approved={plan.status === "aprobado"} />}
+        </Alert>
+      )}
+
+      {tasteIssues.length > 0 && (
+        <Alert tone="warning" title="El plan incluye alimentos que al paciente no le gustan" className="mb-4">
+          <ul className="list-disc pl-4">
+            {tasteIssues.map((i) => (
+              <li key={i.name}>
+                <strong>{i.name}</strong> · {i.reason} · en {i.meals} {i.meals === 1 ? "comida" : "comidas"}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">
+            Se pueden sustituir automáticamente por alimentos equivalentes de su mismo grupo y con la misma energía
+            {unsafeIssues.length > 0 ? " (junto con los no aptos)" : ""}.
+          </p>
+          <FixPlanButton planId={plan.id} approved={plan.status === "aprobado"} />
         </Alert>
       )}
 
@@ -150,6 +172,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       )}
 
       <PlanEditor
+        key={`${plan.id}-${plan.updated_at}`}
         planId={plan.id}
         status={plan.status}
         days={plan.days}

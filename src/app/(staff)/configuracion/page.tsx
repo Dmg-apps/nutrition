@@ -88,7 +88,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <ul className="grid gap-3 text-sm">
               <Integration name="Base de datos y autenticación (Supabase, UE)" status="Conectado" ok />
               <Integration name="IA para analíticas y dietas" status="Pendiente: requiere API de pago con región UE para pacientes reales" />
-              <Integration name="Base de alimentos (USDA SR28)" status="Conectado · 177 alimentos" ok />
+              <Integration name="Base de alimentos (USDA SR28 + Ciqual de Anses)" status="Conectado · 539 alimentos" ok />
               <Integration name="Correo de invitaciones (Gmail SMTP)" status="Conectado" ok />
               <Integration name="Google Calendar y Meet" status={gconn?.[0] ? "Conectado" : googleConfig().ready ? "Disponible: conéctalo arriba" : "Pendiente de credenciales de Google"} ok={!!gconn?.[0]} />
               <Integration name="Pagos online (Stripe)" status="Pendiente (fase 9)" />

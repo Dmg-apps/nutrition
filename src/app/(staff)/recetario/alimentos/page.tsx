@@ -8,7 +8,7 @@ import { Input, Select } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/misc";
 import { ALLERGEN_OPTIONS, labelOf } from "@/lib/patients/constants";
-import { FOOD_CATEGORY_OPTIONS } from "@/lib/recipes/constants";
+import { FOOD_CATEGORY_OPTIONS, FOOD_SOURCES_CREDIT, foodSourceLabel } from "@/lib/recipes/constants";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatNumber } from "@/lib/utils";
 import { FoodForm } from "@/components/recipes/food-form";
@@ -38,7 +38,7 @@ export default async function FoodsPage({ searchParams }: { searchParams: Promis
         title="Alimentos"
         description={
           <>
-            Catálogo base de USDA FoodData SR28 (dominio público) más tus alimentos propios. Valores por 100 g; hidratos
+            Catálogo base de {FOOD_SOURCES_CREDIT} más tus alimentos propios. Valores por 100 g; hidratos
             disponibles (sin fibra).
           </>
         }
@@ -92,7 +92,7 @@ export default async function FoodsPage({ searchParams }: { searchParams: Promis
                     <td className="py-2 pl-4 pr-3">
                       <p className="font-medium">{f.name}</p>
                       <p className="text-[11px] text-ink-faint">
-                        {labelOf(FOOD_CATEGORY_OPTIONS, f.category)} · {f.clinic_id ? "Propio" : `USDA ${f.source_code}`}
+                        {labelOf(FOOD_CATEGORY_OPTIONS, f.category)} · {f.clinic_id ? "Propio" : foodSourceLabel(f)}
                         {f.allergens.length > 0 && ` · ${f.allergens.map((a) => labelOf(ALLERGEN_OPTIONS, a)).join(", ")}`}
                       </p>
                     </td>

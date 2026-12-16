@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { buildConstraints, unsafeFoodsIn, type PatientConstraints, type PlanFood } from "./plan";
+import { buildConstraints, isTasteReason, unsafeFoodsIn, type PatientConstraints, type PlanFood } from "./plan";
 
 type Client = SupabaseClient<Database>;
 
@@ -32,24 +32,33 @@ export interface PlanSafetyIssue {
   name: string;
   reason: string;
   meals: number;
+  /** true = solo es un gusto (no le gusta): avisa, pero no bloquea la aprobación. */
+  taste: boolean;
 }
 
-/** Alimentos de un plan que hoy no son aptos para el paciente (alergias, intolerancias o dieta). */
+type IssueFood = Pick<PlanFood, "name" | "allergens" | "origin" | "category">;
+
+/** Alimentos de un plan que hoy no son aptos para el paciente (alergias, intolerancias, dieta) o que no le gustan. */
 export async function planSafetyIssues(supabase: Client, planId: string, patientId: string): Promise<PlanSafetyIssue[]> {
   const constraints = await loadPatientConstraints(supabase, patientId);
   if (!constraints) return [];
-  const { data: rows } = await supabase.from("diet_plan_items").select("meal_id, food:foods(name, allergens, origin)").eq("plan_id", planId);
+  const { data: rows } = await supabase.from("diet_plan_items").select("meal_id, food:foods(name, allergens, origin, category)").eq("plan_id", planId);
   const mealsByFood = new Map<string, Set<string>>();
-  const foods: Array<Pick<PlanFood, "name" | "allergens" | "origin">> = [];
+  const foods: IssueFood[] = [];
   for (const it of rows ?? []) {
-    const f = it.food as unknown as Pick<PlanFood, "name" | "allergens" | "origin"> | null;
+    const f = it.food as unknown as IssueFood | null;
     if (!f) continue;
     foods.push(f);
     if (!mealsByFood.has(f.name)) mealsByFood.set(f.name, new Set());
     mealsByFood.get(f.name)!.add(it.meal_id);
   }
   const counts = new Map([...mealsByFood].map(([k, v]) => [k, v.size]));
-  return unsafeFoodsIn(foods, constraints).map(({ food, reason }) => ({ name: food.name, reason, meals: counts.get(food.name) ?? 0 }));
+  return unsafeFoodsIn(foods, constraints, "todo").map(({ food, reason }) => ({
+    name: food.name,
+    reason,
+    meals: counts.get(food.name) ?? 0,
+    taste: isTasteReason(reason),
+  }));
 }
 
 export function describeSafetyIssues(issues: PlanSafetyIssue[]): string {
@@ -57,7 +66,7 @@ export function describeSafetyIssues(issues: PlanSafetyIssue[]): string {
 }
 
 /**
- * Planes APROBADOS (los que ve el paciente) que hoy contienen alimentos no aptos.
+ * Planes APROBADOS (los que ve el paciente) que hoy contienen alimentos no aptos o que no le gustan.
  * Tres consultas en total, sea cual sea el número de pacientes.
  */
 export async function approvedPlansWithIssues(
@@ -75,7 +84,7 @@ export async function approvedPlansWithIssues(
       .in("patient_id", plans.map((p) => p.patient_id)),
     supabase
       .from("diet_plan_items")
-      .select("plan_id, meal_id, food:foods(name, allergens, origin)")
+      .select("plan_id, meal_id, food:foods(name, allergens, origin, category)")
       .in("plan_id", plans.map((p) => p.id)),
   ]);
   const prefsBy = new Map((prefs ?? []).map((p) => [p.patient_id, p]));
@@ -109,9 +118,10 @@ export async function approvedPlansWithIssues(
       mealsByFood.get(f.name)!.add(it.meal_id);
     }
     const issues = unsafeFoodsIn(
-      mine.map((i) => i.food as unknown as Pick<PlanFood, "name" | "allergens" | "origin">).filter(Boolean),
+      mine.map((i) => i.food as unknown as IssueFood).filter(Boolean),
       constraints,
-    ).map(({ food, reason }) => ({ name: food.name, reason, meals: mealsByFood.get(food.name)?.size ?? 0 }));
+      "todo",
+    ).map(({ food, reason }) => ({ name: food.name, reason, meals: mealsByFood.get(food.name)?.size ?? 0, taste: isTasteReason(reason) }));
     if (issues.length) out.push({ planId: plan.id, patientId: plan.patient_id, who: `${pt.first_name} ${pt.last_name}`, approvedAt: plan.approved_at ?? "", issues });
   }
   return out;

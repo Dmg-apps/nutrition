@@ -154,7 +154,7 @@ export function PlanDocument({ data, sections, period = "semana" }: { data: Plan
           ))}
 
         <Text style={{ marginTop: 16, fontSize: 7, color: C.faint }}>
-          Plan elaborado y aprobado por {data.branding.professionalName ?? "tu nutricionista"}. Valores nutricionales calculados con USDA SR28 y
+          Plan elaborado y aprobado por {data.branding.professionalName ?? "tu nutricionista"}. Valores nutricionales calculados con USDA SR28, tabla Ciqual (Anses) y
           alimentos de la consulta; hidratos disponibles (sin fibra). Documento personal y confidencial.
         </Text>
         <Footer branding={data.branding} />

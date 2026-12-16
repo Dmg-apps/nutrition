@@ -189,7 +189,7 @@ export default async function RecipePage({
                 <Stat label="Peso" value={`${perServing.grams} g`} />
               </div>
               <p className="text-[11px] leading-relaxed text-ink-faint">
-                Calculado con USDA SR28 y tus alimentos propios. Hidratos disponibles (sin fibra), criterio UE.
+                Calculado con USDA SR28, Ciqual (Anses) y tus alimentos propios. Hidratos disponibles (sin fibra), criterio UE.
               </p>
             </CardContent>
           </Card>

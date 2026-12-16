@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/misc";
 import { useFormAction } from "@/hooks/use-form-action";
 import { DIET_LABEL_TEXT, deriveDietLabels, divide, energySplit, recipeAllergens, rounded, totalsFor } from "@/lib/nutrition/recipes";
 import { ALLERGEN_OPTIONS, labelOf } from "@/lib/patients/constants";
-import { MEAL_TYPE_OPTIONS, SUGGESTED_TAGS } from "@/lib/recipes/constants";
+import { MEAL_TYPE_OPTIONS, SUGGESTED_TAGS, foodSourceLabel } from "@/lib/recipes/constants";
 import { cn, formatNumber } from "@/lib/utils";
 import type { ActionState } from "@/lib/validation";
 import { NewFoodDialog } from "@/components/recipes/food-form";
@@ -160,7 +160,7 @@ export function RecipeForm({
                       <td className="py-2 pr-3">
                         <p className="font-medium">{ing.food.name}</p>
                         <p className="text-[11px] text-ink-faint">
-                          {ing.food.source === "usda_sr28" ? "USDA SR28" : "Alimento propio"}
+                          {foodSourceLabel(ing.food)}
                           {ing.food.allergens.length > 0 && ` · ${ing.food.allergens.map((a) => labelOf(ALLERGEN_OPTIONS, a)).join(", ")}`}
                         </p>
                       </td>

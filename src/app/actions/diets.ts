@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AiNotConfiguredError, AiUnavailableError } from "@/lib/ai/gemini";
 import { requireNutritionist } from "@/lib/auth";
-import { buildConstraints, type PlanFood } from "@/lib/diet/plan";
-import { describeSafetyIssues, planSafetyIssues } from "@/lib/diet/patient-constraints";
+import { buildConstraints, exclusionReason, substituteFood, titleFromItems, titleMissingFoods, type PlanFood } from "@/lib/diet/plan";
+import { describeSafetyIssues, loadPatientConstraints, planSafetyIssues } from "@/lib/diet/patient-constraints";
 import { emptyPlan, generateWithAi, type GeneratedMeal, type GenerationParams, type RecipeForPlan } from "@/lib/diet/generate";
 import { ageInYears } from "@/lib/nutrition/anthropometry";
 import { calculateRequirements, UnsupportedPatientError } from "@/lib/nutrition/requirements";
@@ -293,8 +293,9 @@ export async function approvePlan(planId: string): Promise<ActionState> {
   if (!count) return { ok: false, message: "El plan está vacío: añade alimentos antes de aprobarlo." };
   // Seguridad: nunca se aprueba un plan con alimentos que hoy no son aptos para el paciente.
   const issues = await planSafetyIssues(supabase, planId, plan.patient_id);
-  if (issues.length) {
-    return { ok: false, message: `No se puede aprobar: el plan contiene alimentos no aptos para el paciente: ${describeSafetyIssues(issues)}. Cámbialos antes de aprobar.` };
+  const unsafe = issues.filter((i) => !i.taste);
+  if (unsafe.length) {
+    return { ok: false, message: `No se puede aprobar: el plan contiene alimentos no aptos para el paciente: ${describeSafetyIssues(unsafe)}. Cámbialos (o usa «Corregir automáticamente») antes de aprobar.` };
   }
   // Archiva otros planes aprobados del paciente: solo uno vigente.
   await supabase.from("diet_plans").update({ status: "archivado" }).eq("patient_id", plan.patient_id).eq("status", "aprobado").neq("id", planId);
@@ -305,16 +306,41 @@ export async function approvePlan(planId: string): Promise<ActionState> {
   return { ok: true, message: "Plan aprobado. El paciente ya puede verlo en su portal." };
 }
 
-export async function createPlanVersion(planId: string): Promise<ActionState> {
-  await requireNutritionist();
-  if (!uuid.safeParse(planId).success) return { ok: false, message: "Plan no válido" };
-  const supabase = await createClient();
-  const { data: plan } = await supabase
-    .from("diet_plans")
-    .select("*, diet_plan_meals(day_index, slot, meal_time, title, recipe_id, target_kcal, position, diet_plan_items(food_id, grams, note, position))")
-    .eq("id", planId)
-    .maybeSingle();
-  if (!plan) return { ok: false, message: "Plan no encontrado." };
+type PlanMealCopy = {
+  day_index: number;
+  slot: string;
+  meal_time: string;
+  title: string;
+  recipe_id: string;
+  target_kcal: number | null;
+  items: Array<{ food_id: string; grams: number; note: string }>;
+};
+
+const PLAN_COPY_SELECT =
+  "*, diet_plan_meals(day_index, slot, meal_time, title, recipe_id, target_kcal, position, diet_plan_items(food_id, grams, note, position))";
+
+type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type PlanRow = any;
+
+function mealsOf(plan: PlanRow): PlanMealCopy[] {
+  return [...(plan.diet_plan_meals as PlanRow[])]
+    .sort((a, b) => a.day_index - b.day_index || a.position - b.position)
+    .map((m) => ({
+      day_index: m.day_index,
+      slot: m.slot,
+      meal_time: m.meal_time?.slice(0, 5) ?? "",
+      title: m.title ?? "",
+      recipe_id: m.recipe_id ?? "",
+      target_kcal: m.target_kcal,
+      items: [...(m.diet_plan_items as PlanRow[])]
+        .sort((a, b) => a.position - b.position)
+        .map((i) => ({ food_id: i.food_id, grams: Number(i.grams), note: i.note ?? "" })),
+    }));
+}
+
+/** Copia un plan como nueva versión en borrador y devuelve su id. */
+async function insertVersion(supabase: SupabaseServer, plan: PlanRow, meals: PlanMealCopy[], warnings: string[] = []): Promise<string | null> {
   const { data: next, error } = await supabase
     .from("diet_plans")
     .insert({
@@ -329,27 +355,99 @@ export async function createPlanVersion(planId: string): Promise<ActionState> {
       params: plan.params ?? {},
       requirements: plan.requirements ?? {},
       recommendations: plan.recommendations ?? {},
-      warnings: [],
+      warnings,
       generator: plan.generator,
       ai_model: plan.ai_model,
     })
     .select("id")
     .single();
-  if (error || !next) return { ok: false, message: "No se pudo crear la versión." };
-  const meals = [...plan.diet_plan_meals]
-    .sort((a, b) => a.day_index - b.day_index || a.position - b.position)
-    .map((m) => ({
-      day_index: m.day_index,
-      slot: m.slot,
-      meal_time: m.meal_time?.slice(0, 5) ?? "",
-      title: m.title ?? "",
-      recipe_id: m.recipe_id ?? "",
-      target_kcal: m.target_kcal,
-      items: [...m.diet_plan_items].sort((a, b) => a.position - b.position).map((i) => ({ food_id: i.food_id, grams: i.grams, note: i.note ?? "" })),
-    }));
+  if (error || !next) return null;
   await supabase.rpc("save_diet_plan_content", { p_plan: next.id, p_meals: meals as unknown as Json });
+  return next.id;
+}
+
+export async function createPlanVersion(planId: string): Promise<ActionState> {
+  await requireNutritionist();
+  if (!uuid.safeParse(planId).success) return { ok: false, message: "Plan no válido" };
+  const supabase = await createClient();
+  const { data: plan } = await supabase.from("diet_plans").select(PLAN_COPY_SELECT).eq("id", planId).maybeSingle();
+  if (!plan) return { ok: false, message: "Plan no encontrado." };
+  const nextId = await insertVersion(supabase, plan, mealsOf(plan));
+  if (!nextId) return { ok: false, message: "No se pudo crear la versión." };
   revalidatePath("/dietas");
-  redirect(`/dietas/${next.id}?version=1`);
+  redirect(`/dietas/${nextId}?version=1`);
+}
+
+/**
+ * Sustituye automáticamente los alimentos que el paciente no puede tomar (alergias, intolerancias,
+ * dieta) o que no le gustan por otros equivalentes de la misma categoría, con la misma energía.
+ * En un borrador se corrige en el sitio; en un plan aprobado se crea una versión nueva en borrador
+ * para que el profesional la revise y apruebe.
+ */
+export async function fixPlanFoods(planId: string): Promise<ActionState> {
+  await requireNutritionist();
+  if (!uuid.safeParse(planId).success) return { ok: false, message: "Plan no válido" };
+  const supabase = await createClient();
+  const { data: plan } = await supabase.from("diet_plans").select(PLAN_COPY_SELECT).eq("id", planId).maybeSingle();
+  if (!plan) return { ok: false, message: "Plan no encontrado." };
+  if (plan.status === "archivado") return { ok: false, message: "Este plan está archivado." };
+  const constraints = await loadPatientConstraints(supabase, plan.patient_id);
+  if (!constraints) return { ok: false, message: "Paciente no encontrado." };
+  const { data: catalogRows } = await supabase.from("foods").select(FOOD_COMPOSITION_COLUMNS).limit(5000);
+  const catalog = (catalogRows ?? []) as unknown as PlanFood[];
+  const byId = new Map(catalog.map((f) => [f.id, f]));
+
+  const meals = mealsOf(plan);
+  const changes = new Map<string, string>();
+  const avoid = new Set<string>();
+  for (const m of meals) {
+    let changed = false;
+    const items: PlanMealCopy["items"] = [];
+    for (const it of m.items) {
+      const food = byId.get(it.food_id);
+      const reason = food ? exclusionReason(food, constraints) : null;
+      if (!food || !reason) {
+        items.push(it);
+        continue;
+      }
+      changed = true;
+      avoid.add(food.name);
+      const sub = substituteFood(food, it.grams, catalog, constraints, avoid);
+      if (sub) {
+        items.push({ food_id: sub.food.id, grams: sub.grams, note: it.note });
+        changes.set(food.name, `${food.name} → ${sub.food.name}`);
+      } else {
+        changes.set(food.name, `${food.name} quitado (sin sustituto de su grupo)`);
+      }
+    }
+    if (!changed) continue;
+    // Une duplicados (el sustituto puede coincidir con otro alimento de la comida).
+    const merged = new Map<string, PlanMealCopy["items"][number]>();
+    for (const i of items) {
+      const prev = merged.get(i.food_id);
+      if (prev) prev.grams += i.grams;
+      else merged.set(i.food_id, { ...i });
+    }
+    m.items = [...merged.values()];
+    m.recipe_id = "";
+    const withFood = m.items.flatMap((i) => (byId.get(i.food_id) ? [{ food: byId.get(i.food_id)!, grams: i.grams }] : []));
+    if (!m.title || titleMissingFoods(m.title, withFood, catalog).length) m.title = titleFromItems(withFood, m.title || "Comida");
+  }
+  if (!changes.size) return { ok: true, message: "No hay nada que corregir: todos los alimentos son aptos y le gustan." };
+  const summary = [...changes.values()];
+  const note = `Corrección automática por la ficha del paciente: ${summary.join("; ")}.`;
+
+  if (plan.status === "borrador") {
+    const { error } = await supabase.rpc("save_diet_plan_content", { p_plan: plan.id, p_meals: meals as unknown as Json });
+    if (error) return { ok: false, message: "No se pudo guardar la corrección." };
+    await supabase.from("diet_plans").update({ warnings: [...(plan.warnings ?? []), note] }).eq("id", plan.id);
+    revalidatePath(`/dietas/${plan.id}`);
+    return { ok: true, message: `Plan corregido: ${summary.join("; ")}. Revísalo y apruébalo.` };
+  }
+  const nextId = await insertVersion(supabase, plan, meals, [note]);
+  if (!nextId) return { ok: false, message: "No se pudo crear la versión corregida." };
+  revalidatePath("/dietas");
+  redirect(`/dietas/${nextId}?corregido=1`);
 }
 
 export async function deletePlan(planId: string): Promise<ActionState> {

@@ -43,3 +43,13 @@ export const SUGGESTED_TAGS = ["Batch cooking", "Rápida", "Económica", "Sin ho
 /** Columnas de composición que necesita el cálculo. */
 export const FOOD_COMPOSITION_COLUMNS =
   "id, name, category, origin, source, kcal, protein_g, carbs_g, sugars_g, fat_g, sat_fat_g, fiber_g, salt_g, allergens, clinic_id, unit, density_g_ml";
+
+/** Fuentes del catálogo base y su atribución (la de Ciqual es obligatoria por su licencia). */
+export const FOOD_SOURCES_CREDIT =
+  "USDA FoodData SR28 (dominio público) y tabla Ciqual de Anses (Licence Ouverte)";
+
+export function foodSourceLabel(food: { source: string; source_code?: string | null; clinic_id?: string | null }): string {
+  if (food.clinic_id || food.source === "propio") return "Alimento propio";
+  if (food.source === "ciqual") return `Ciqual ${food.source_code ?? ""}`.trim();
+  return `USDA ${food.source_code ?? ""}`.trim();
+}

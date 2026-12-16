@@ -130,7 +130,7 @@ export default async function DashboardPage() {
       tone: a.patient_response === "no_puede" ? "danger" : "info",
     });
   }
-  // Seguridad: planes aprobados que ya no son aptos (p. ej. alergia añadida después). No se pueden
+  // Seguridad y gustos: planes aprobados con alimentos que ya no son aptos o no le gustan. No se pueden
   // «marcar como revisados»: desaparecen solo cuando el plan deja de contener esos alimentos.
   for (const u of await approvedPlansWithIssues(supabase)) {
     attention.push({
@@ -139,9 +139,11 @@ export default async function DashboardPage() {
       id: u.planId,
       href: `/dietas/${u.planId}`,
       who: u.who,
-      what: `Su plan aprobado contiene alimentos no aptos: ${describeSafetyIssues(u.issues)}`,
+      what: u.issues.some((i) => !i.taste)
+        ? `Su plan aprobado contiene alimentos no aptos: ${describeSafetyIssues(u.issues)}. Ábrelo y pulsa «Crear versión corregida».`
+        : `Su plan incluye alimentos que no le gustan: ${describeSafetyIssues(u.issues)}. Ábrelo y pulsa «Crear versión corregida».`,
       when: u.approvedAt,
-      tone: "danger",
+      tone: u.issues.some((i) => !i.taste) ? "danger" : "warning",
     });
   }
   const rank = { danger: 0, warning: 1, info: 2 } as const;

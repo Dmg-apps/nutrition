@@ -44,25 +44,95 @@ export function normalize(text: string): string {
 }
 
 /**
- * Convierte el texto libre de «Otras alergias» en términos para excluir por nombre.
- * «Kiwi, melocotón y frutos rojos» → ["kiwi", "melocoton", "frutos rojos"].
+ * Convierte texto libre («Otras alergias», «No me gusta…») en términos para excluir por nombre.
+ * «Kiwi, melocotón y frutos rojos» → ["kiwi", "melocoton", "frutos rojos"];
+ * «No me gusta el cacao» → ["cacao"].
  */
-export function parseOtherAllergies(text: string | null | undefined): string[] {
+export function parseFoodTerms(text: string | null | undefined): string[] {
   if (!text) return [];
   return [
     ...new Set(
       normalize(text)
-        .split(/[,;\n/.()]+|\s+y\s+|\s+e\s+|\s+o\s+/)
-        .map((t) => t.replace(/^(alergia|alergica|alergico|intolerancia)\s+(a\s+|al\s+|a la\s+|a los\s+|a las\s+)?/, "").replace(/^(el|la|los|las)\s+/, "").trim())
+        .split(/[,;\n/.()]+|\s+y\s+|\s+e\s+|\s+o\s+|\s+ni\s+/)
+        .map((t) =>
+          t
+            .trim()
+            .replace(/^(no\s+me\s+gusta(n)?|no\s+soporto|no\s+tolero|no\s+como|odio|evitar|sin|nada\s+de)\s+/, "")
+            .replace(/^(alergia|alergica|alergico|intolerancia)\s+(a\s+|al\s+|a la\s+|a los\s+|a las\s+)?/, "")
+            .replace(/^(el|la|los|las|lo|un|una)\s+/, "")
+            .replace(/\s+(en general|tampoco|nada)$/, "")
+            .trim(),
+        )
         .filter((t) => t.length >= 3 && !/^(ninguna|ninguno|nada|no)(\s|$)/.test(t)),
     ),
   ];
 }
 
-/** ¿El nombre del alimento contiene el término como palabra (o principio de palabra: «kiwi» → «Kiwis»)? */
+/** Compatibilidad: mismo análisis para «Otras alergias». */
+export const parseOtherAllergies = parseFoodTerms;
+
+/**
+ * Palabras que el paciente usa para un grupo de alimentos. Cada término se amplía a otros nombres
+ * (cacao → chocolate), a un origen (pescado) o a una categoría del catálogo (legumbres).
+ */
+const TERM_GROUPS: Record<string, { names?: string[]; origins?: string[]; categories?: string[] }> = {
+  cacao: { names: ["chocolate", "cacao", "natillas de chocolate"] },
+  chocolate: { names: ["chocolate", "cacao"] },
+  pescado: { origins: ["pescado"], names: ["fumet"] },
+  pescados: { origins: ["pescado"], names: ["fumet"] },
+  marisco: { origins: ["marisco"] },
+  mariscos: { origins: ["marisco"] },
+  carne: { origins: ["carne"] },
+  carnes: { origins: ["carne"] },
+  "carne roja": { names: ["ternera", "cordero", "cerdo", "buey", "vaca", "entrecot", "solomillo", "chuleta", "hamburguesa", "caballo", "ciervo", "jabali"] },
+  cerdo: { names: ["cerdo", "jamon", "chorizo", "lomo", "panceta", "bacon", "salchichon", "fuet", "morcilla", "manteca de cerdo", "costillas"] },
+  embutido: { names: ["jamon", "chorizo", "salchichon", "fuet", "salami", "mortadela", "fiambre", "morcilla", "salchicha", "pate"] },
+  lacteos: { origins: ["lacteo"] },
+  lacteo: { origins: ["lacteo"] },
+  legumbres: { categories: ["legumbres"] },
+  "frutos secos": { categories: ["frutos_secos"] },
+  verdura: { categories: ["verduras"] },
+  verduras: { categories: ["verduras"] },
+  fruta: { categories: ["frutas"] },
+  setas: { names: ["seta", "champinon", "shiitake", "girgola"] },
+  seta: { names: ["seta", "champinon", "shiitake", "girgola"] },
+  champinon: { names: ["champinon"] },
+  champinones: { names: ["champinon"] },
+  nuez: { names: ["nuez", "nueces"] },
+  picante: { names: ["guindilla", "chile", "curry", "pimienta"] },
+  huevo: { origins: ["huevo"], names: ["huevo", "tortilla francesa", "tortilla de patatas", "huevos revueltos", "clara", "yema"] },
+  huevos: { origins: ["huevo"], names: ["huevo", "tortilla francesa", "tortilla de patatas", "huevos revueltos", "clara", "yema"] },
+  dulce: { categories: ["azucares"] },
+  dulces: { categories: ["azucares"] },
+  alcohol: { names: ["cerveza", "vino", "cava", "sangria"] },
+};
+
+/** Formas a buscar: el término y su singular («tomates» → «tomate», «melones» → «melon»). */
+function forms(term: string): string[] {
+  const out = [term];
+  if (term.length > 3 && term.endsWith("s")) out.push(term.slice(0, -1));
+  if (term.length > 4 && term.endsWith("es")) out.push(term.slice(0, -2));
+  return out;
+}
+
+type MatchableFood = Pick<PlanFood, "name" | "allergens" | "origin"> & { category?: string };
+
+/** ¿El término del paciente se refiere a este alimento? */
+export function termMatchesFood(term: string, food: MatchableFood): boolean {
+  const name = normalize(food.name);
+  const group = TERM_GROUPS[term];
+  if (group) {
+    if (group.origins?.includes(food.origin)) return true;
+    if (food.category && group.categories?.includes(food.category)) return true;
+    if (group.names?.some((n) => nameMatches(name, n))) return true;
+  }
+  return forms(term).some((t) => nameMatches(name, t));
+}
+
+/** ¿El nombre contiene el término como palabra completa, admitiendo plural («kiwi» → «Kiwis»; «pan» no casa con «Panceta»)? */
 function nameMatches(name: string, term: string): boolean {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${escaped}`).test(name);
+  return new RegExp(`(^|[^a-z0-9])${escaped}(s|es)?([^a-z0-9]|$)`).test(name);
 }
 
 export function buildConstraints(input: {
@@ -79,32 +149,35 @@ export function buildConstraints(input: {
     if (a) allergens.add(a);
   }
   if (input.diet === "sin_gluten") allergens.add("gluten");
-  const aversions = [...new Set([...input.aversions, ...(input.declared?.dislikes ?? [])].map(normalize).filter((a) => a.length >= 3))];
+  const aversions = [...new Set([...input.aversions, ...(input.declared?.dislikes ?? [])].flatMap((a) => parseFoodTerms(a)))];
   const otherAllergies = [...new Set([...parseOtherAllergies(input.allergiesOther), ...parseOtherAllergies(input.declared?.allergiesOther)])];
   return { excludedAllergens: [...allergens].sort(), diet: input.diet, aversions, otherAllergies };
 }
 
 /** Motivo por el que un alimento queda excluido, o null si es apto. */
-export function exclusionReason(food: Pick<PlanFood, "name" | "allergens" | "origin">, c: PatientConstraints): string | null {
+export function exclusionReason(food: MatchableFood, c: PatientConstraints): string | null {
   const allergen = food.allergens.find((a) => c.excludedAllergens.includes(a));
   if (allergen) return `alérgeno: ${allergen}`;
-  const name0 = normalize(food.name);
-  const other = c.otherAllergies?.find((a) => nameMatches(name0, a));
+  const other = c.otherAllergies?.find((a) => termMatchesFood(a, food));
   if (other) return `alergia: ${other}`;
   const forbidden = DIET_FORBIDDEN_ORIGINS[c.diet];
   if (forbidden?.includes(food.origin)) return `dieta ${c.diet}`;
-  const name = normalize(food.name);
-  const aversion = c.aversions.find((a) => name.includes(a));
-  if (aversion) return `aversión: ${aversion}`;
+  const aversion = c.aversions.find((a) => termMatchesFood(a, food));
+  if (aversion) return `no le gusta: ${aversion}`;
   return null;
 }
 
-export function allowedFoods<T extends Pick<PlanFood, "name" | "allergens" | "origin">>(foods: T[], c: PatientConstraints): T[] {
+/** Las exclusiones por gusto no son de salud: avisan pero no bloquean la aprobación. */
+export function isTasteReason(reason: string): boolean {
+  return reason.startsWith("no le gusta");
+}
+
+export function allowedFoods<T extends MatchableFood>(foods: T[], c: PatientConstraints): T[] {
   return foods.filter((f) => exclusionReason(f, c) === null);
 }
 
 /** Alimentos de un plan ya creado que hoy no son aptos (p. ej. alergia añadida después de aprobarlo). */
-export function unsafeFoodsIn<T extends Pick<PlanFood, "name" | "allergens" | "origin">>(
+export function unsafeFoodsIn<T extends MatchableFood>(
   foods: T[],
   c: PatientConstraints,
   only: "seguridad" | "todo" = "seguridad",
@@ -114,8 +187,8 @@ export function unsafeFoodsIn<T extends Pick<PlanFood, "name" | "allergens" | "o
   for (const f of foods) {
     const reason = exclusionReason(f, c);
     if (!reason || seen.has(f.name)) continue;
-    // Por defecto, solo lo que afecta a la salud (alergias, intolerancias, dieta); no los gustos.
-    if (only === "seguridad" && reason.startsWith("aversión")) continue;
+    // Con «seguridad», solo lo que afecta a la salud (alergias, intolerancias, dieta); no los gustos.
+    if (only === "seguridad" && isTasteReason(reason)) continue;
     seen.add(f.name);
     out.push({ food: f, reason });
   }
@@ -403,4 +476,35 @@ export function titleFromItems(items: Array<{ food: { name: string; category: st
   if (names.length === 1) return names[0];
   const rest = names.slice(1);
   return `${names[0]} con ${rest.length > 1 ? `${rest.slice(0, -1).join(", ")} y ${rest[rest.length - 1]}` : rest[0]}`;
+}
+
+/**
+ * Sustituto para un alimento que el paciente no puede o no quiere tomar: de la misma categoría,
+ * apto para él y con el reparto de macronutrientes más parecido. Los gramos se ajustan para
+ * aportar la misma energía (entre la mitad y el doble). Devuelve null si no hay ninguno.
+ */
+export function substituteFood<T extends PlanFood>(
+  food: PlanFood,
+  grams: number,
+  catalog: T[],
+  c: PatientConstraints,
+  avoid: Set<string> = new Set(),
+): { food: T; grams: number } | null {
+  const profile = (x: PlanFood) => {
+    const k = Math.max(1, Number(x.kcal));
+    return [(Number(x.protein_g) * 4) / k, (Number(x.carbs_g) * 4) / k, (Number(x.fat_g) * 9) / k];
+  };
+  const target = profile(food);
+  const candidates = allowedFoods(
+    catalog.filter((x) => x.category === food.category && x.name !== food.name && !avoid.has(x.name)),
+    c,
+  );
+  if (!candidates.length) return null;
+  const score = (x: T) => {
+    const p = profile(x);
+    return Math.abs(p[0] - target[0]) + Math.abs(p[1] - target[1]) + Math.abs(p[2] - target[2]) + Math.abs(Number(x.kcal) - Number(food.kcal)) / 1000;
+  };
+  const best = [...candidates].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name, "es"))[0];
+  const ratio = Number(best.kcal) > 5 && Number(food.kcal) > 5 ? Math.min(2, Math.max(0.5, Number(food.kcal) / Number(best.kcal))) : 1;
+  return { food: best, grams: roundGrams(grams * ratio) };
 }

@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(56);
+select plan(58);
 
 -- ---------------------------------------------------------------------------
 -- Datos: dos consultas, dos profesionales, dos pacientes con portal.
@@ -258,6 +258,12 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from public.diet_plan_items), 1, 'el paciente ve su plan aprobado');
 select is((select count(*)::int from public.foods), 1, 'el paciente solo ve los alimentos de su plan');
 reset role;
+
+-- Catálogo base: solo USDA SR28 y Ciqual pueden ir sin consulta.
+select ok((select count(*) > 0 from public.foods where clinic_id is null and source = 'ciqual'), 'el catálogo base incluye alimentos Ciqual');
+select is((select pg_get_constraintdef(oid) from pg_constraint where conname = 'foods_base_source'),
+  'CHECK (((clinic_id IS NOT NULL) OR (source = ANY (ARRAY[''usda_sr28''::text, ''ciqual''::text]))))',
+  'sin consulta solo puede haber alimentos de USDA o Ciqual');
 
 select * from finish();
 rollback;
